@@ -377,10 +377,13 @@
         </div>
         
         <div style="margin-top: 30px; padding-top: 20px; border-top: 2px solid #e0e0e0;">
-            <h3 style="text-align: center; color: #667eea; margin-bottom: 20px;">📚 Implementation Approaches</h3>
+            <h3 style="text-align: center; color: #667eea; margin-bottom: 20px;">📚 Implementation Approaches & Project Decisions</h3>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
                 <button class="how-it-works-btn" onclick="showImplementationApproaches()" style="width: 100%; padding: 15px; font-size: 16px;">
                     🔐 Passkey Implementation Approaches
+                </button>
+                <button class="how-it-works-btn" onclick="showProjectDecisions()" style="width: 100%; padding: 15px; font-size: 16px;">
+                    📋 Project Decisions & Trade-offs
                 </button>
             </div>
         </div>
@@ -843,13 +846,14 @@
                     
                     <div style="background: #e7f3ff; border-left: 4px solid #2196F3; padding: 15px; margin: 15px 0; border-radius: 4px;">
                         <h5 style="color: #1976D2; margin-bottom: 10px;">1. Direct WebAuthn API (This Demo)</h5>
-                        <p><strong>Approach:</strong> Use browser's built-in WebAuthn API directly</p>
-                        <p><strong>Pros:</strong> No dependencies, full control, educational value</p>
+                        <p><strong>Approach:</strong> Use browser's built-in WebAuthn API directly with trusted device binding</p>
+                        <p><strong>Pros:</strong> No dependencies, full control, integrated device fingerprinting and risk assessment</p>
                         <p><strong>Cons:</strong> More code to maintain, need to handle all edge cases</p>
-                        <p><strong>Use Case:</strong> Learning, small projects, custom requirements</p>
+                        <p><strong>Use Case:</strong> Custom requirements, risk-based authentication, device trust management</p>
                         <div class="crypto-detail">
                             <strong>Implementation:</strong> navigator.credentials.create() and navigator.credentials.get()<br>
                             <strong>Storage:</strong> Browser manages keys, server stores public keys<br>
+                            <strong>Trusted Devices:</strong> Device fingerprinting, risk scoring, baseline comparison<br>
                             <strong>Platform Support:</strong> All modern browsers (Chrome, Firefox, Safari, Edge)
                         </div>
                     </div>
@@ -908,6 +912,23 @@
                             • go-webauthn (Go)<br>
                             • webauthn4j (Java)<br>
                             <strong>Features:</strong> Attestation verification, signature validation, challenge management
+                        </div>
+                    </div>
+                    
+                    <div style="background: #e1f5fe; border-left: 4px solid #0288D1; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #0277BD; margin-bottom: 10px;">6. Trusted Device Binding & Risk Assessment</h5>
+                        <p><strong>Approach:</strong> Combine passkeys with device fingerprinting and risk scoring</p>
+                        <p><strong>Pros:</strong> Enhanced security, risk-based authentication, fraud prevention</p>
+                        <p><strong>Cons:</strong> Additional complexity, privacy considerations</p>
+                        <p><strong>Use Case:</strong> Financial services, BNPL, high-value transactions, fraud-sensitive applications</p>
+                        <div class="crypto-detail">
+                            <strong>Components:</strong><br>
+                            • Device fingerprinting (user agent, platform, screen, timezone, language)<br>
+                            • Device ID generation and storage<br>
+                            • Risk scoring algorithm (geolocation, device changes, baseline comparison)<br>
+                            • Trust status management<br>
+                            <strong>Risk Factors:</strong> Timezone changes (+30), Browser/OS changes (+25), Screen resolution (+15), Language (+10), Platform (+20)<br>
+                            <strong>Risk Levels:</strong> Low (&lt;20), Medium (20-49), High (50-74), Critical (75+)
                         </div>
                     </div>
                 </div>
@@ -1248,6 +1269,267 @@
                     <p><strong>Medium Risk (20-49):</strong> Minor changes (language, screen resolution). May require additional verification.</p>
                     <p><strong>High Risk (50-74):</strong> Significant changes (browser, platform). Should require MFA or email confirmation.</p>
                     <p><strong>Critical Risk (75+):</strong> Major changes (timezone, multiple factors). Should block or require manual review.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Project Decisions Modal -->
+    <div id="projectDecisionsModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('projectDecisionsModal')">&times;</span>
+            <h2>📋 Project Decisions & Trade-offs</h2>
+            <p style="color: #666; margin-bottom: 30px;">Comprehensive documentation of security model, UX, technical architecture, metrics, and key trade-offs</p>
+            
+            <div class="flow-diagram">
+                <!-- Security Model Decisions -->
+                <div class="flow-step">
+                    <h4>1. Security Model Decisions</h4>
+                    <p style="margin-bottom: 15px;">These define how "passkey + trusted device" actually protects accounts and transactions.</p>
+                    
+                    <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #856404; margin-bottom: 10px;">🔑 Synced vs Device-Bound Passkeys</h5>
+                        <p><strong>Synced Passkeys (Apple/Google/Microsoft clouds):</strong></p>
+                        <ul style="margin: 10px 0; padding-left: 20px;">
+                            <li><strong>Pros:</strong> Great UX; any user device can be "trusted" after first login</li>
+                            <li><strong>Cons:</strong> Less ATO resistance; keys synced across devices</li>
+                        </ul>
+                        <p><strong>Device-Bound Passkeys (hardware/TEE keys):</strong></p>
+                        <ul style="margin: 10px 0; padding-left: 20px;">
+                            <li><strong>Pros:</strong> More ATO resistance; better when same phone is main channel</li>
+                            <li><strong>Cons:</strong> Less flexible; device-specific</li>
+                        </ul>
+                        <p><strong>Decision:</strong> Accept synced passkeys but add device-binding and risk checks before treating a device as "trusted" for high-value transactions.</p>
+                    </div>
+                    
+                    <div style="background: #d1ecf1; border-left: 4px solid #0c5460; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #0c5460; margin-bottom: 10px;">🛡️ What "Trusted Device" Means</h5>
+                        <p><strong>Explicit Capabilities:</strong></p>
+                        <ul style="margin: 10px 0; padding-left: 20px;">
+                            <li><strong>View balances + cards:</strong> No extra MFA required</li>
+                            <li><strong>Low/Medium-risk transactions:</strong> Approve with just biometrics</li>
+                            <li><strong>High-risk actions:</strong> Require step-up (extra biometric + liveness + document check)
+                                <ul style="margin: 5px 0; padding-left: 20px;">
+                                    <li>New device registration</li>
+                                    <li>Large ticket transactions</li>
+                                    <li>New payout destination</li>
+                                </ul>
+                            </li>
+                        </ul>
+                    </div>
+                    
+                    <div style="background: #f8d7da; border-left: 4px solid #721c24; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #721c24; margin-bottom: 10px;">🔒 Attestation and Device Integrity</h5>
+                        <p><strong>Platform Signals Required for Trusted Status:</strong></p>
+                        <ul style="margin: 10px 0; padding-left: 20px;">
+                            <li>Play Integrity / SafetyNet (Android)</li>
+                            <li>Apple DeviceCheck (iOS)</li>
+                            <li>Jailbreak/root detection</li>
+                            <li>Emulator detection</li>
+                            <li>Secure storage present verification</li>
+                        </ul>
+                        <p><strong>Policy:</strong> "No integrity ⇒ no trusted status, always step-up or block for high-value transactions."</p>
+                    </div>
+                    
+                    <div style="background: #d4edda; border-left: 4px solid #155724; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #155724; margin-bottom: 10px;">🔑 Fallbacks and Recovery</h5>
+                        <p><strong>Recovery Options:</strong></p>
+                        <ul style="margin: 10px 0; padding-left: 20px;">
+                            <li>SMS verification (with rate limiting)</li>
+                            <li>Email recovery codes/magic links</li>
+                            <li>Support flow with IDV (Identity Verification)</li>
+                        </ul>
+                        <p><strong>Requirements:</strong> Bounded, auditable "break glass" flow that is harder than normal login and doesn't open a fraud backdoor.</p>
+                    </div>
+                </div>
+                
+                <!-- UX & Product Model Decisions -->
+                <div class="flow-step">
+                    <h4>2. UX & Product Model Decisions</h4>
+                    <p style="margin-bottom: 15px;">These define where passkeys/trusted devices appear in the user journeys.</p>
+                    
+                    <div style="background: #e7f3ff; border-left: 4px solid #2196F3; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #1976D2; margin-bottom: 10px;">🎯 Which Journeys Use Passkeys First</h5>
+                        <p><strong>Short-list (Priority Order):</strong></p>
+                        <ol style="margin: 10px 0; padding-left: 20px;">
+                            <li><strong>Login / Session re-auth</strong> - Primary authentication</li>
+                            <li><strong>BNPL checkout confirmation</strong> - High-value transaction approval</li>
+                            <li><strong>High-risk profile changes</strong> - Phone/email, bank card, payout destination, new device</li>
+                        </ol>
+                        <p><strong>Strategy:</strong> Start with login + BNPL confirmation where ROI is highest.</p>
+                    </div>
+                    
+                    <div style="background: #fff3e0; border-left: 4px solid #FF9800; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #F57C00; margin-bottom: 10px;">📱 Enrollment Flow</h5>
+                        <p><strong>When to Offer Passkey/Trusted Device Enrollment:</strong></p>
+                        <ul style="margin: 10px 0; padding-left: 20px;">
+                            <li>After successful password login / KYC</li>
+                            <li>On first app launch after KYC</li>
+                        </ul>
+                        <p><strong>Value Proposition:</strong> Short, localized copy: "Use Face ID instead of OTP. Faster and safer."</p>
+                    </div>
+                    
+                    <div style="background: #f3e5f5; border-left: 4px solid #9C27B0; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #7B1FA2; margin-bottom: 10px;">🌐 Web ↔ Mobile Interaction</h5>
+                        <p><strong>Approach:</strong> Allow web checkout approved by mobile trusted device (push / QR)</p>
+                        <p><strong>Flow:</strong> Merchant web checkout → Push to app on trusted device → Biometric approve</p>
+                        <p><strong>Benefit:</strong> Powerful UX for cross-platform transactions while maintaining security.</p>
+                    </div>
+                    
+                    <div style="background: #e8f5e9; border-left: 4px solid #4CAF50; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #388E3C; margin-bottom: 10px;">📱 Multi-Device and Platform Coverage</h5>
+                        <p><strong>Policies:</strong></p>
+                        <ul style="margin: 10px 0; padding-left: 20px;">
+                            <li>One user with multiple devices - Limit number of trusted devices per user</li>
+                            <li>Shared family devices - Require additional verification</li>
+                            <li>New phone migration - Support device transfer with verification</li>
+                            <li>Desktop browsers - Decide if "trust this browser" is allowed at all</li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <!-- Technical Architecture Decisions -->
+                <div class="flow-step">
+                    <h4>3. Technical Architecture Decisions</h4>
+                    <p style="margin-bottom: 15px;">These determine how you implement passkeys and device trust in the stack.</p>
+                    
+                    <div style="background: #fff9c4; border-left: 4px solid #FBC02D; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #F9A825; margin-bottom: 10px;">🏗️ Identity and Auth Boundary</h5>
+                        <p><strong>Options:</strong></p>
+                        <ul style="margin: 10px 0; padding-left: 20px;">
+                            <li>Own identity service for WebAuthn/FIDO2</li>
+                            <li>External IdP (Auth0, Okta, etc.)</li>
+                        </ul>
+                        <p><strong>Decision Point:</strong> Where to verify WebAuthn assertions - standalone auth service, or inside monolith/BE BFF?</p>
+                    </div>
+                    
+                    <div style="background: #e1f5fe; border-left: 4px solid #0288D1; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #0277BD; margin-bottom: 10px;">💾 Credential Storage and Modeling</h5>
+                        <p><strong>Data Model:</strong></p>
+                        <pre style="background: #f8f9fa; padding: 10px; border-radius: 4px; overflow-x: auto; font-size: 12px;">
+User
+  ├── Credentials (multiple passkeys)
+  │   ├── Credential ID
+  │   ├── Public Key
+  │   └── Counter
+  └── Devices (trusted / untrusted)
+      ├── Device ID
+      ├── Fingerprint
+      ├── Device Attributes
+      ├── Integrity Flags
+      ├── Risk Score
+      └── Trust Status
+                        </pre>
+                        <p><strong>Differentiation:</strong></p>
+                        <ul style="margin: 10px 0; padding-left: 20px;">
+                            <li>Passkey exists but device not yet trusted → Require additional verification</li>
+                            <li>Trusted device + low risk score → Allow frictionless approval</li>
+                            <li>Trusted device + high risk score → Require step-up</li>
+                        </ul>
+                    </div>
+                    
+                    <div style="background: #fce4ec; border-left: 4px solid #C2185B; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #AD1457; margin-bottom: 10px;">⚖️ Risk Engine Integration</h5>
+                        <p><strong>Components:</strong></p>
+                        <ul style="margin: 10px 0; padding-left: 20px;">
+                            <li>Device intelligence SDK</li>
+                            <li>Behavioral biometrics</li>
+                            <li>Passkey status</li>
+                            <li>All feeding into risk score</li>
+                        </ul>
+                        <p><strong>Policy Matrix:</strong></p>
+                        <table style="width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13px;">
+                            <tr style="background: #f8f9fa;">
+                                <th style="padding: 8px; border: 1px solid #ddd;">Risk Level</th>
+                                <th style="padding: 8px; border: 1px solid #ddd;">Device Status</th>
+                                <th style="padding: 8px; border: 1px solid #ddd;">Action</th>
+                            </tr>
+                            <tr>
+                                <td style="padding: 8px; border: 1px solid #ddd;">Low</td>
+                                <td style="padding: 8px; border: 1px solid #ddd;">Trusted + Passkey</td>
+                                <td style="padding: 8px; border: 1px solid #ddd;">Auto-approve</td>
+                            </tr>
+                            <tr style="background: #f8f9fa;">
+                                <td style="padding: 8px; border: 1px solid #ddd;">Medium</td>
+                                <td style="padding: 8px; border: 1px solid #ddd;">Any</td>
+                                <td style="padding: 8px; border: 1px solid #ddd;">Step-up (biometric, liveness, selfie+doc)</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 8px; border: 1px solid #ddd;">High</td>
+                                <td style="padding: 8px; border: 1px solid #ddd;">Any</td>
+                                <td style="padding: 8px; border: 1px solid #ddd;">Block / Manual review</td>
+                            </tr>
+                        </table>
+                    </div>
+                    
+                    <div style="background: #e0f2f1; border-left: 4px solid #00695C; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #004D40; margin-bottom: 10px;">📊 Logging, Audit, and Privacy</h5>
+                        <p><strong>What to Log:</strong></p>
+                        <ul style="margin: 10px 0; padding-left: 20px;">
+                            <li>Auth events (success/failure, method used)</li>
+                            <li>Device IDs (hashed/anonymized)</li>
+                            <li>Attestation results</li>
+                            <li>Risk scores and factors</li>
+                        </ul>
+                        <p><strong>What NOT to Log:</strong></p>
+                        <ul style="margin: 10px 0; padding-left: 20px;">
+                            <li>Raw biometrics</li>
+                            <li>Minimal PII in logs</li>
+                            <li>Full device fingerprints (only hashes)</li>
+                        </ul>
+                        <p><strong>Privacy Requirements:</strong> PDPL-style - minimization, retention windows, access control</p>
+                    </div>
+                </div>
+                
+                <!-- Metrics to Optimize -->
+                <div class="flow-step">
+                    <h4>4. Metrics to Optimize</h4>
+                    <p style="margin-bottom: 15px;">3-way balance: security, UX, and business performance.</p>
+                    
+                    <div style="background: #ffebee; border-left: 4px solid #C62828; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #B71C1C; margin-bottom: 10px;">🔒 Security & Fraud Metrics</h5>
+                        <p><strong>ATO Rate:</strong> Confirmed account takeovers / active users or per million logins. Goal: downward trend post-passkeys + trusted device.</p>
+                        <p><strong>Fraud Loss Rate:</strong> Fraud losses / GMV, specifically for sessions authenticated via passkeys + trusted devices vs others. Aim to show lower fraud on trusted devices.</p>
+                        <p><strong>High-Risk Event Success Rate:</strong> % of high-risk actions (new device, change phone, new payout) that are correctly challenged (step-up fired) or correctly blocked (fraud). Track false negatives separately.</p>
+                    </div>
+                    
+                    <div style="background: #e8eaf6; border-left: 4px solid #3F51B5; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #283593; margin-bottom: 10px;">📱 UX & Adoption Metrics</h5>
+                        <p><strong>Passkey Enrollment Rate:</strong> % of eligible users who register at least one passkey. Slice by platform (iOS/Android/web), cohort, country.</p>
+                        <p><strong>Trusted-Device Adoption Rate:</strong> % of active users with ≥1 device marked as trusted and meeting integrity criteria.</p>
+                        <p><strong>Authentication Success & Latency:</strong> Success rate and median/95th percentile time to complete login/payment auth. Compare: Password + OTP vs passkey + biometrics on trusted device. Goal: passkey paths significantly faster and more reliable.</p>
+                        <p><strong>Drop-off at Auth Checkpoints:</strong> % of users abandoning checkout when prompted for OTP vs passkey vs step-up. Use to tune where step-up is required.</p>
+                    </div>
+                    
+                    <div style="background: #f1f8e9; border-left: 4px solid #558B2F; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #33691E; margin-bottom: 10px;">💼 Business & Risk-UX Balance</h5>
+                        <p><strong>Approval Rate Uplift for Trusted Devices:</strong> Transaction approval rate when device is trusted + low risk vs untrusted. If model is good, can push more risk tolerance on trusted devices (higher approval) without more loss.</p>
+                        <p><strong>False Positive & False Negative Rates:</strong> FP = legitimate users forced into heavy step-up or blocked. FN = fraud let through despite suspicious device. Optimize thresholds so trusted devices give material drop in FP while keeping FN acceptable.</p>
+                    </div>
+                </div>
+                
+                <!-- Key Trade-offs -->
+                <div class="flow-step">
+                    <h4>5. Key Trade-offs to Surface Explicitly</h4>
+                    
+                    <div style="background: #fff3e0; border-left: 4px solid #E65100; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #BF360C; margin-bottom: 10px;">⚖️ Security vs Reach</h5>
+                        <p><strong>Challenge:</strong> Strict integrity (no rooted devices) vs markets where rooting is common.</p>
+                        <p><strong>Solution:</strong> Maybe allow read-only access but no high-value transaction approval on rooted devices.</p>
+                    </div>
+                    
+                    <div style="background: #f3e5f5; border-left: 4px solid #6A1B9A; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #4A148C; margin-bottom: 10px;">🔄 Synced vs Device-Bound Passkeys</h5>
+                        <p><strong>Synced:</strong> Better UX / more devices</p>
+                        <p><strong>Device-Bound:</strong> Stronger trust per device</p>
+                        <p><strong>Decision:</strong> For consumer applications, hybrid approach is usually best: accept synced passkeys, but treat "trusted device" as a separate, higher bar.</p>
+                    </div>
+                    
+                    <div style="background: #e0f2f1; border-left: 4px solid #00695C; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #004D40; margin-bottom: 10px;">🎯 Friction vs Loss</h5>
+                        <p><strong>Targets:</strong> e.g., "cut ATO by 50% while keeping checkout completion ≥ X%".</p>
+                        <p><strong>Benefit:</strong> Makes it easier to argue for/against certain step-ups or flows.</p>
+                    </div>
                 </div>
             </div>
         </div>

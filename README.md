@@ -1,15 +1,17 @@
 # FIDO2/WebAuthn Passkey Demo
 
-A minimal, educational implementation of FIDO2/WebAuthn passkeys with **zero third-party dependencies** and **no persistent storage**. This demo helps you understand how passkeys work under the hood.
+A minimal implementation of FIDO2/WebAuthn passkeys with **zero third-party dependencies** and **no persistent storage**. This demo demonstrates passkey registration, authentication, trusted device binding, and risk assessment.
 
 ## 🎯 What This Demo Shows
 
 This application demonstrates the complete FIDO2/WebAuthn flow:
 
-1. **Registration Flow** - Creating a new passkey
-2. **Authentication Flow** - Using an existing passkey to sign in
-3. **Challenge-Response Protocol** - How the server and client communicate securely
-4. **In-Memory Storage** - All credentials stored in memory (lost on server restart)
+1. **Registration Flow** - Creating a new passkey with automatic device binding
+2. **Authentication Flow** - Using an existing passkey to sign in with risk assessment
+3. **Trusted Device Binding** - Device fingerprinting and risk scoring
+4. **Account Recovery** - 6-digit code and magic link recovery flows
+5. **Challenge-Response Protocol** - How the server and client communicate securely
+6. **In-Memory Storage** - All credentials stored in memory (lost on server restart)
 
 ## 🚀 Quick Start
 
@@ -110,11 +112,11 @@ This demo intentionally avoids:
 - ❌ Databases (no SQLite, MongoDB, etc.)
 - ❌ External services (no cloud providers)
 
-**Why?** To understand the core concepts without abstraction layers.
+**Why?** To demonstrate core concepts without abstraction layers.
 
 ### What's Simplified
 
-For educational purposes, this demo simplifies some aspects:
+This demo simplifies some aspects for clarity:
 
 1. **Attestation Verification** - Real implementations verify the full attestation chain
 2. **Signature Verification** - Full verification requires parsing COSE keys and verifying with the public key
@@ -156,7 +158,7 @@ passkey-demo/
 
 ## 🔐 Security Notes
 
-⚠️ **This is a demo/educational tool, not production-ready!**
+⚠️ **This is a demo tool, not production-ready!**
 
 For production use, you should:
 - Use a proper WebAuthn library (e.g., `@simplewebauthn/server`)
@@ -194,5 +196,5 @@ MIT
 
 ---
 
-**Happy learning!** 🔐✨
+🔐✨
 

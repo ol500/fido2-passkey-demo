@@ -366,6 +366,10 @@ window.addEventListener('click', (event) => {
   if (event.target === deviceBindingModal) {
     deviceBindingModal.style.display = 'none';
   }
+  const projectDecisionsModal = document.getElementById('projectDecisionsModal');
+  if (event.target === projectDecisionsModal) {
+    projectDecisionsModal.style.display = 'none';
+  }
 });
 
 /**
@@ -389,6 +393,14 @@ function showArchitecture() {
  */
 function showImplementationApproaches() {
   const modal = document.getElementById('implementationModal');
+  modal.style.display = 'block';
+}
+
+/**
+ * Show project decisions modal
+ */
+function showProjectDecisions() {
+  const modal = document.getElementById('projectDecisionsModal');
   modal.style.display = 'block';
 }
 
