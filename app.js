@@ -5,6 +5,38 @@
 
 const API_BASE = 'http://localhost:3000';
 
+// Store device ID in sessionStorage
+function getDeviceId() {
+  let deviceId = sessionStorage.getItem('deviceId');
+  if (!deviceId) {
+    deviceId = generateDeviceId();
+    sessionStorage.setItem('deviceId', deviceId);
+  }
+  return deviceId;
+}
+
+function generateDeviceId() {
+  const array = new Uint8Array(16);
+  crypto.getRandomValues(array);
+  return Array.from(array, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Collect device fingerprinting data
+ */
+function collectDeviceData() {
+  return {
+    userAgent: navigator.userAgent,
+    platform: navigator.platform,
+    screenResolution: `${screen.width}x${screen.height}`,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    language: navigator.language,
+    cookieEnabled: navigator.cookieEnabled,
+    doNotTrack: navigator.doNotTrack || 'unspecified',
+    timestamp: new Date().toISOString()
+  };
+}
+
 /**
  * Convert ArrayBuffer to base64url
  */
@@ -107,13 +139,19 @@ async function register() {
       type: credential.type
     };
     
+    // Collect device data for trusted device binding
+    const deviceData = collectDeviceData();
+    const deviceId = getDeviceId();
+    
     const finishResponse = await fetch(`${API_BASE}/api/register/finish`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         username,
         credential: credentialForServer,
-        challenge: originalChallenge
+        challenge: originalChallenge,
+        deviceData,
+        deviceId
       })
     });
     
@@ -122,7 +160,12 @@ async function register() {
       throw new Error(error.error || 'Failed to complete registration');
     }
     
-    showMessage('registerMessage', '✅ Passkey created successfully! You can now authenticate.', 'success');
+    const result = await finishResponse.json();
+    let message = '✅ Passkey created successfully! You can now authenticate.';
+    if (result.deviceId) {
+      message += ' Device has been bound as trusted.';
+    }
+    showMessage('registerMessage', message, 'success');
     document.getElementById('regUsername').value = '';
     loadUsers();
     
@@ -195,13 +238,19 @@ async function authenticate() {
       type: assertion.type
     };
     
+    // Collect device data for risk assessment
+    const deviceData = collectDeviceData();
+    const deviceId = getDeviceId();
+    
     const finishResponse = await fetch(`${API_BASE}/api/authenticate/finish`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         username,
         assertion: assertionForServer,
-        challenge: originalChallenge
+        challenge: originalChallenge,
+        deviceData,
+        deviceId
       })
     });
     
@@ -211,7 +260,17 @@ async function authenticate() {
     }
     
     const result = await finishResponse.json();
-    showMessage('authenticateMessage', `✅ ${result.message}`, 'success');
+    let message = `✅ ${result.message}`;
+    if (result.riskAssessment) {
+      const riskEmoji = result.riskAssessment.level === 'critical' ? '🔴' : 
+                        result.riskAssessment.level === 'high' ? '🟠' : 
+                        result.riskAssessment.level === 'medium' ? '🟡' : '🟢';
+      message += ` ${riskEmoji} Risk: ${result.riskAssessment.level} (${result.riskAssessment.score}/100)`;
+      if (result.riskAssessment.factors.length > 0) {
+        message += ` - ${result.riskAssessment.factors.join(', ')}`;
+      }
+    }
+    showMessage('authenticateMessage', message, 'success');
     document.getElementById('authUsername').value = '';
     
   } catch (error) {
@@ -303,6 +362,10 @@ window.addEventListener('click', (event) => {
   if (event.target === implementationModal) {
     implementationModal.style.display = 'none';
   }
+  const deviceBindingModal = document.getElementById('deviceBindingModal');
+  if (event.target === deviceBindingModal) {
+    deviceBindingModal.style.display = 'none';
+  }
 });
 
 /**
@@ -327,6 +390,134 @@ function showArchitecture() {
 function showImplementationApproaches() {
   const modal = document.getElementById('implementationModal');
   modal.style.display = 'block';
+}
+
+/**
+ * Show device binding flow modal
+ */
+function showDeviceBindingFlow() {
+  const modal = document.getElementById('deviceBindingModal');
+  modal.style.display = 'block';
+}
+
+/**
+ * Load and display user's trusted devices
+ */
+async function loadDevices() {
+  const username = document.getElementById('deviceUsername').value.trim();
+  if (!username) {
+    showMessage('devicesList', 'Please enter a username', 'error');
+    return;
+  }
+  
+  try {
+    const url = `${API_BASE}/api/devices?username=${encodeURIComponent(username)}`;
+    const response = await fetch(url);
+    
+    if (!response.ok) {
+      let errorMessage = 'Failed to load devices';
+      try {
+        const error = await response.json();
+        errorMessage = error.error || errorMessage;
+      } catch (e) {
+        errorMessage = `HTTP ${response.status}: ${response.statusText}`;
+      }
+      throw new Error(errorMessage);
+    }
+    
+    const devices = await response.json();
+    const devicesList = document.getElementById('devicesList');
+    
+    if (devices.length === 0) {
+      devicesList.innerHTML = '<div class="message info">No trusted devices found. Register or authenticate to bind a device.</div>';
+      return;
+    }
+    
+    devicesList.innerHTML = devices.map(device => {
+      const riskColor = device.riskLevel === 'critical' ? '#dc3545' : 
+                        device.riskLevel === 'high' ? '#fd7e14' : 
+                        device.riskLevel === 'medium' ? '#ffc107' : '#28a745';
+      const riskEmoji = device.riskLevel === 'critical' ? '🔴' : 
+                        device.riskLevel === 'high' ? '🟠' : 
+                        device.riskLevel === 'medium' ? '🟡' : '🟢';
+      
+      const deviceData = device.deviceData || {};
+      const userAgent = deviceData.userAgent || 'Unknown';
+      const deviceId = device.deviceId || 'Unknown';
+      const bindingMethod = device.bindingMethod || 'Unknown';
+      const isTrusted = device.isTrusted !== undefined ? device.isTrusted : false;
+      const riskLevel = device.riskLevel || 'unknown';
+      const riskScore = device.riskScore !== undefined ? device.riskScore : 0;
+      const firstSeen = device.firstSeen ? new Date(device.firstSeen).toLocaleString() : 'Unknown';
+      const lastSeen = device.lastSeen ? new Date(device.lastSeen).toLocaleString() : 'Unknown';
+      
+      return `
+        <div class="user-item" style="flex-direction: column; align-items: flex-start; padding: 15px; margin-bottom: 10px;">
+          <div style="display: flex; justify-content: space-between; width: 100%; margin-bottom: 10px;">
+            <div>
+              <strong>Device ID:</strong> ${deviceId.substring(0, 16)}...<br>
+              <strong>Binding:</strong> ${bindingMethod}<br>
+              <strong>Status:</strong> ${isTrusted ? '✅ Trusted' : '⚠️ Not Trusted'}
+            </div>
+            <div style="text-align: right;">
+              ${riskEmoji} <strong style="color: ${riskColor};">Risk: ${riskLevel}</strong><br>
+              <span style="font-size: 12px; color: #666;">Score: ${riskScore}/100</span>
+            </div>
+          </div>
+          <div style="width: 100%; background: #f8f9fa; padding: 10px; border-radius: 4px; font-size: 13px;">
+            <strong>Device Data:</strong><br>
+            <strong>Browser/OS:</strong> ${userAgent.length > 60 ? userAgent.substring(0, 60) + '...' : userAgent}<br>
+            <strong>Platform:</strong> ${deviceData.platform || 'Unknown'}<br>
+            <strong>Screen:</strong> ${deviceData.screenResolution || 'Unknown'}<br>
+            <strong>Timezone:</strong> ${deviceData.timezone || 'Unknown'}<br>
+            <strong>Language:</strong> ${deviceData.language || 'Unknown'}<br>
+            <strong>First Seen:</strong> ${firstSeen}<br>
+            <strong>Last Seen:</strong> ${lastSeen}
+          </div>
+          <button onclick="removeDevice('${username}', '${deviceId}')" style="margin-top: 10px; background: #dc3545; width: 100%;">Remove Device</button>
+        </div>
+      `;
+    }).join('');
+    
+  } catch (error) {
+    console.error('Error loading devices:', error);
+    console.error('Error details:', {
+      message: error.message,
+      stack: error.stack,
+      username: username
+    });
+    const errorMsg = error.message || 'Unknown error occurred';
+    document.getElementById('devicesList').innerHTML = 
+      `<div class="message error">Failed to load devices: ${errorMsg}</div>`;
+  }
+}
+
+/**
+ * Remove a trusted device
+ */
+async function removeDevice(username, deviceId) {
+  if (!confirm('Are you sure you want to remove this trusted device?')) {
+    return;
+  }
+  
+  try {
+    const response = await fetch(`${API_BASE}/api/devices/${deviceId}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, deviceId })
+    });
+    
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to remove device');
+    }
+    
+    showMessage('devicesList', '✅ Device removed successfully', 'success');
+    loadDevices();
+  } catch (error) {
+    console.error('Error removing device:', error);
+    showMessage('devicesList', `❌ Error: ${error.message}`, 'error');
+  }
 }
 
 /**

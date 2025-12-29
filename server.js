@@ -13,10 +13,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 // In-memory storage (no persistence)
-const users = new Map(); // username -> { id, credentials: [], email }
+const users = new Map(); // username -> { id, credentials: [], email, trustedDevices: [] }
 const challenges = new Map(); // challenge -> { type, userId, timestamp }
 const recoveryCodes = new Map(); // email -> { codeHash, tokenHash, method, expiresAt, used }
 const emailToUsername = new Map(); // email -> username
+const deviceFingerprints = new Map(); // deviceId -> { deviceData, riskScore, firstSeen, lastSeen }
 
 // Web Crypto API (built-in Node.js 18+)
 const crypto = globalThis.crypto;
@@ -40,6 +41,83 @@ function generateUserId() {
   const array = new Uint8Array(16);
   crypto.getRandomValues(array);
   return Buffer.from(array).toString('base64url');
+}
+
+/**
+ * Generate a device ID (base64url encoded)
+ */
+function generateDeviceId() {
+  const array = new Uint8Array(16);
+  crypto.getRandomValues(array);
+  return Buffer.from(array).toString('base64url');
+}
+
+/**
+ * Calculate risk score based on device data comparison
+ */
+function calculateRiskScore(newDeviceData, storedDeviceData) {
+  let riskScore = 0;
+  const riskFactors = [];
+  
+  // Geolocation change (high risk)
+  if (storedDeviceData && storedDeviceData.timezone !== newDeviceData.timezone) {
+    riskScore += 30;
+    riskFactors.push('Timezone changed');
+  }
+  
+  // Browser/OS change (medium-high risk)
+  if (storedDeviceData && storedDeviceData.userAgent !== newDeviceData.userAgent) {
+    riskScore += 25;
+    riskFactors.push('Browser/OS changed');
+  }
+  
+  // Screen resolution change (medium risk)
+  if (storedDeviceData && storedDeviceData.screenResolution !== newDeviceData.screenResolution) {
+    riskScore += 15;
+    riskFactors.push('Screen resolution changed');
+  }
+  
+  // Language change (low-medium risk)
+  if (storedDeviceData && storedDeviceData.language !== newDeviceData.language) {
+    riskScore += 10;
+    riskFactors.push('Language changed');
+  }
+  
+  // Platform change (high risk)
+  if (storedDeviceData && storedDeviceData.platform !== newDeviceData.platform) {
+    riskScore += 20;
+    riskFactors.push('Platform changed');
+  }
+  
+  // New device (medium risk - first time)
+  if (!storedDeviceData) {
+    riskScore += 20;
+    riskFactors.push('New device');
+  }
+  
+  return {
+    score: Math.min(riskScore, 100), // Cap at 100
+    factors: riskFactors,
+    level: riskScore < 20 ? 'low' : riskScore < 50 ? 'medium' : riskScore < 75 ? 'high' : 'critical'
+  };
+}
+
+/**
+ * Create device fingerprint from collected data
+ */
+async function createDeviceFingerprint(deviceData) {
+  // Create a hash of key device characteristics for comparison
+  const fingerprintData = [
+    deviceData.userAgent,
+    deviceData.platform,
+    deviceData.screenResolution,
+    deviceData.timezone,
+    deviceData.language
+  ].join('|');
+  
+  const fingerprintBuffer = Buffer.from(fingerprintData);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', fingerprintBuffer);
+  return Buffer.from(hashBuffer).toString('base64url');
 }
 
 /**
@@ -118,7 +196,21 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   
-  const url = new URL(req.url, `http://${req.headers.host}`);
+  // Construct URL safely
+  const host = req.headers.host || 'localhost:3000';
+  let url;
+  try {
+    url = new URL(req.url, `http://${host}`);
+  } catch (err) {
+    res.writeHead(400, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: `Invalid URL: ${err.message}` }));
+    return;
+  }
+  
+  // Debug logging for API routes
+  if (url.pathname.startsWith('/api/')) {
+    console.log(`[${req.method}] ${url.pathname}${url.search}`);
+  }
   
   // Serve static files
   if (url.pathname === '/' || url.pathname === '/index.html') {
@@ -225,7 +317,7 @@ const server = http.createServer(async (req, res) => {
     req.on('data', chunk => { body += chunk.toString(); });
     req.on('end', async () => {
       try {
-        const { username, credential, challenge } = JSON.parse(body);
+        const { username, credential, challenge, deviceData } = JSON.parse(body);
         
         // Verify challenge
         const challengeData = challenges.get(challenge);
@@ -254,10 +346,14 @@ const server = http.createServer(async (req, res) => {
             id: challengeData.userId,
             username,
             credentials: [],
-            email: null // Will be set during recovery if needed
+            email: null,
+            trustedDevices: []
           });
         } else if (!users.get(username).email) {
           users.get(username).email = null;
+        }
+        if (!users.get(username).trustedDevices) {
+          users.get(username).trustedDevices = [];
         }
         
         users.get(username).credentials.push({
@@ -266,11 +362,42 @@ const server = http.createServer(async (req, res) => {
           counter: 0
         });
         
+        // Handle device binding if device data provided
+        let deviceId = null;
+        if (deviceData) {
+          deviceId = generateDeviceId();
+          const fingerprint = await createDeviceFingerprint(deviceData);
+          const riskAssessment = calculateRiskScore(deviceData, null); // New device
+          
+          const deviceInfo = {
+            deviceId,
+            fingerprint,
+            deviceData: {
+              userAgent: deviceData.userAgent,
+              platform: deviceData.platform,
+              screenResolution: deviceData.screenResolution,
+              timezone: deviceData.timezone,
+              language: deviceData.language,
+              cookieEnabled: deviceData.cookieEnabled,
+              doNotTrack: deviceData.doNotTrack
+            },
+            firstSeen: new Date().toISOString(),
+            lastSeen: new Date().toISOString(),
+            riskScore: riskAssessment.score,
+            riskLevel: riskAssessment.level,
+            isTrusted: true,
+            bindingMethod: 'registration'
+          };
+          
+          users.get(username).trustedDevices.push(deviceInfo);
+          deviceFingerprints.set(deviceId, deviceInfo);
+        }
+        
         // Remove challenge
         challenges.delete(challenge);
         
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ success: true }));
+        res.end(JSON.stringify({ success: true, deviceId }));
       } catch (err) {
         res.writeHead(500, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: err.message }));
@@ -342,7 +469,7 @@ const server = http.createServer(async (req, res) => {
     req.on('data', chunk => { body += chunk.toString(); });
     req.on('end', async () => {
       try {
-        const { username, assertion, challenge } = JSON.parse(body);
+        const { username, assertion, challenge, deviceData, deviceId } = JSON.parse(body);
         
         // Verify challenge
         const challengeData = challenges.get(challenge);
@@ -385,11 +512,88 @@ const server = http.createServer(async (req, res) => {
         // Update counter (simplified - would check counter in real implementation)
         credential.counter++;
         
+        // Handle device data and risk assessment
+        let riskAssessment = null;
+        let deviceInfo = null;
+        if (deviceData) {
+          if (!user.trustedDevices) {
+            user.trustedDevices = [];
+          }
+          
+          // Check if device is already known
+          let existingDevice = null;
+          if (deviceId) {
+            existingDevice = user.trustedDevices.find(d => d.deviceId === deviceId);
+          }
+          
+          // If not found by deviceId, try to find by fingerprint
+          if (!existingDevice) {
+            const fingerprint = await createDeviceFingerprint(deviceData);
+            existingDevice = user.trustedDevices.find(d => d.fingerprint === fingerprint);
+          }
+          
+          if (existingDevice) {
+            // Update existing device
+            riskAssessment = calculateRiskScore(deviceData, existingDevice.deviceData);
+            existingDevice.lastSeen = new Date().toISOString();
+            existingDevice.riskScore = riskAssessment.score;
+            existingDevice.riskLevel = riskAssessment.level;
+            // Update device data if changed
+            existingDevice.deviceData = {
+              userAgent: deviceData.userAgent,
+              platform: deviceData.platform,
+              screenResolution: deviceData.screenResolution,
+              timezone: deviceData.timezone,
+              language: deviceData.language,
+              cookieEnabled: deviceData.cookieEnabled,
+              doNotTrack: deviceData.doNotTrack
+            };
+            deviceInfo = existingDevice;
+          } else {
+            // New device - bind it
+            const newDeviceId = generateDeviceId();
+            const fingerprint = await createDeviceFingerprint(deviceData);
+            riskAssessment = calculateRiskScore(deviceData, null);
+            
+            deviceInfo = {
+              deviceId: newDeviceId,
+              fingerprint,
+              deviceData: {
+                userAgent: deviceData.userAgent,
+                platform: deviceData.platform,
+                screenResolution: deviceData.screenResolution,
+                timezone: deviceData.timezone,
+                language: deviceData.language,
+                cookieEnabled: deviceData.cookieEnabled,
+                doNotTrack: deviceData.doNotTrack
+              },
+              firstSeen: new Date().toISOString(),
+              lastSeen: new Date().toISOString(),
+              riskScore: riskAssessment.score,
+              riskLevel: riskAssessment.level,
+              isTrusted: riskAssessment.score < 50, // Auto-trust if low risk
+              bindingMethod: 'authentication'
+            };
+            
+            user.trustedDevices.push(deviceInfo);
+            deviceFingerprints.set(newDeviceId, deviceInfo);
+          }
+        }
+        
         // Remove challenge
         challenges.delete(challenge);
         
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ success: true, message: 'Authentication successful' }));
+        res.end(JSON.stringify({ 
+          success: true, 
+          message: 'Authentication successful',
+          deviceId: deviceInfo ? deviceInfo.deviceId : null,
+          riskAssessment: riskAssessment ? {
+            score: riskAssessment.score,
+            level: riskAssessment.level,
+            factors: riskAssessment.factors
+          } : null
+        }));
       } catch (err) {
         res.writeHead(500, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ error: err.message }));
@@ -406,6 +610,118 @@ const server = http.createServer(async (req, res) => {
     }));
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(userList));
+    return;
+  }
+  
+  // Get user's trusted devices (must be before /api/devices/ route)
+  if (url.pathname === '/api/devices' && req.method === 'GET') {
+    console.log('Matched /api/devices route');
+    try {
+      const username = url.searchParams.get('username');
+      console.log('GET /api/devices - username:', username);
+      console.log('Users in map:', Array.from(users.keys()));
+      
+      if (!username) {
+        res.writeHead(400, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Username required' }));
+        return;
+      }
+      
+      const user = users.get(username);
+      console.log('User found:', !!user);
+      
+      if (!user) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'User not found', availableUsers: Array.from(users.keys()) }));
+        return;
+      }
+      
+      // Ensure trustedDevices array exists
+      if (!user.trustedDevices) {
+        user.trustedDevices = [];
+      }
+      
+      console.log('Trusted devices count:', user.trustedDevices.length);
+      
+      const devices = user.trustedDevices.map(device => ({
+        deviceId: device.deviceId,
+        deviceData: device.deviceData,
+        firstSeen: device.firstSeen,
+        lastSeen: device.lastSeen,
+        riskScore: device.riskScore,
+        riskLevel: device.riskLevel,
+        isTrusted: device.isTrusted,
+        bindingMethod: device.bindingMethod
+      }));
+      
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(devices));
+    } catch (err) {
+      console.error('Error in /api/devices:', err);
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: err.message, stack: err.stack }));
+    }
+    return;
+  }
+  
+  // Get device details
+  if (url.pathname.startsWith('/api/devices/') && req.method === 'GET') {
+    const deviceId = url.pathname.split('/').pop();
+    const device = deviceFingerprints.get(deviceId);
+    
+    if (!device) {
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Device not found' }));
+      return;
+    }
+    
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(device));
+    return;
+  }
+  
+  // Remove trusted device
+  if (url.pathname.startsWith('/api/devices/') && req.method === 'DELETE') {
+    let body = '';
+    req.on('data', chunk => { body += chunk.toString(); });
+    req.on('end', () => {
+      try {
+        const { username, deviceId } = JSON.parse(body);
+        
+        if (!username || !deviceId) {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Username and deviceId required' }));
+          return;
+        }
+        
+        const user = users.get(username);
+        if (!user) {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'User not found' }));
+          return;
+        }
+        
+        if (!user.trustedDevices) {
+          user.trustedDevices = [];
+        }
+        
+        const deviceIndex = user.trustedDevices.findIndex(d => d.deviceId === deviceId);
+        if (deviceIndex === -1) {
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'Device not found' }));
+          return;
+        }
+        
+        user.trustedDevices.splice(deviceIndex, 1);
+        deviceFingerprints.delete(deviceId);
+        
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, message: 'Device removed' }));
+      } catch (err) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: err.message }));
+      }
+    });
     return;
   }
   

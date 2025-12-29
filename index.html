@@ -363,6 +363,19 @@
             <div id="usersList" class="users-list"></div>
         </div>
         
+        <div class="section">
+            <h2>4. Trusted Devices</h2>
+            <div class="form-group">
+                <label for="deviceUsername">Username:</label>
+                <input type="text" id="deviceUsername" placeholder="Enter username to view devices">
+            </div>
+            <div class="button-group">
+                <button onclick="loadDevices()">View My Devices</button>
+                <button class="how-it-works-btn" onclick="showDeviceBindingFlow()">Device Binding Flow</button>
+            </div>
+            <div id="devicesList" class="users-list" style="margin-top: 15px;"></div>
+        </div>
+        
         <div style="margin-top: 30px; padding-top: 20px; border-top: 2px solid #e0e0e0;">
             <h3 style="text-align: center; color: #667eea; margin-bottom: 20px;">📚 Implementation Approaches</h3>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
@@ -377,7 +390,8 @@
     <div id="registrationModal" class="modal">
         <div class="modal-content">
             <span class="close" onclick="closeModal('registrationModal')">&times;</span>
-            <h2>🔐 Registration Flow - How Passkeys Are Created</h2>
+            <h2>🔐 Registration Flow - Passkey Creation & Device Binding</h2>
+            <p style="color: #666; margin-bottom: 20px;">Complete flow showing passkey registration with integrated trusted device binding</p>
             <div class="flow-diagram">
                 <div class="flow-visual">
                     <div class="flow-box client">1. Client: User enters username</div>
@@ -445,6 +459,69 @@
                         • User ID<br>
                         • Counter (for replay protection)
                     </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box client">13. Client: Collect device fingerprint</div>
+                    <div class="crypto-detail">
+                        <strong>Device Data Collected:</strong><br>
+                        • User Agent (browser, OS, version)<br>
+                        • Platform (operating system)<br>
+                        • Screen Resolution<br>
+                        • Timezone (geolocation hint)<br>
+                        • Language preferences<br>
+                        • Cookie/Privacy settings<br>
+                        <strong>Purpose:</strong> Create unique device fingerprint for risk assessment
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box client">14. Client: Generate Device ID</div>
+                    <div class="crypto-detail">
+                        <strong>Device ID:</strong> Cryptographically random 16-byte identifier<br>
+                        <strong>Storage:</strong> SessionStorage (browser session)<br>
+                        <strong>Purpose:</strong> Persistent device identification
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box client">15. Client: Send device data to server</div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">16. Server: Create device fingerprint</div>
+                    <div class="crypto-detail">
+                        <strong>Fingerprint Hash:</strong> SHA-256(userAgent|platform|resolution|timezone|language)<br>
+                        <strong>Purpose:</strong> Create unique, comparable device signature<br>
+                        <strong>Security:</strong> Hash prevents reverse engineering of device characteristics
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">17. Server: Calculate initial risk score</div>
+                    <div class="crypto-detail">
+                        <strong>Risk Factors (New Device):</strong><br>
+                        • New device: +20 points (medium risk)<br>
+                        • No baseline for comparison<br>
+                        <strong>Risk Level:</strong> Medium (20/100) - acceptable for registration
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">18. Server: Bind device as trusted</div>
+                    <div class="crypto-detail">
+                        <strong>Device Binding:</strong><br>
+                        • Device ID stored with user account<br>
+                        • Device fingerprint stored for future comparison<br>
+                        • Device characteristics stored (for display)<br>
+                        • First seen timestamp recorded<br>
+                        • Trust status: Trusted (auto-trusted on registration)<br>
+                        • Binding method: Registration
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">19. Server: Return success + device ID</div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box client">20. Client: Store device ID (SessionStorage)</div>
+                    <div class="crypto-detail">
+                        <strong>Purpose:</strong> Device ID used in future authentications for device recognition<br>
+                        <strong>Storage:</strong> SessionStorage (cleared when browser session ends)
+                    </div>
+                </div>
+                
+                <div class="flow-step">
+                    <h4>🔗 Device Binding in Registration</h4>
+                    <p><strong>Automatic Binding:</strong> During registration, the device is automatically bound as a trusted device. This establishes a baseline for future risk assessment.</p>
+                    <p><strong>Initial Risk:</strong> New devices during registration have a medium risk score (20/100), which is acceptable since the user is creating their account.</p>
+                    <p><strong>Baseline Establishment:</strong> The device characteristics collected during registration serve as the baseline for future authentication attempts.</p>
+                    <p><strong>Trust Status:</strong> Devices bound during registration are automatically marked as trusted, allowing seamless future logins from the same device.</p>
                 </div>
                 
                 <div class="flow-step">
@@ -453,6 +530,7 @@
                     <p><strong>Challenge-Response:</strong> Each registration uses a unique, time-limited challenge to prevent replay attacks.</p>
                     <p><strong>Origin Binding:</strong> Credentials are cryptographically bound to the origin (domain), preventing phishing.</p>
                     <p><strong>User Verification:</strong> Requires biometric or PIN confirmation before key generation.</p>
+                    <p><strong>Device Trust:</strong> Device binding during registration establishes trust and enables risk-based authentication for future logins.</p>
                 </div>
             </div>
         </div>
@@ -1068,6 +1146,108 @@
                         <p style="margin: 10px 0;"><strong>💰 Financial/Healthcare:</strong> HSM backend with compliance certifications</p>
                         <p style="margin: 10px 0;"><strong>📚 Learning/Education:</strong> Direct WebAuthn API (like this demo)</p>
                     </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Device Binding Flow Modal -->
+    <div id="deviceBindingModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('deviceBindingModal')">&times;</span>
+            <h2>🔗 Trusted Device Binding Flow</h2>
+            <div class="flow-diagram">
+                <div class="flow-visual">
+                    <div class="flow-box client">1. User: Registers or Authenticates</div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box client">2. Client: Collect Device Fingerprint</div>
+                    <div class="crypto-detail">
+                        <strong>Device Data Collected:</strong><br>
+                        • User Agent (browser, OS, version)<br>
+                        • Platform (operating system)<br>
+                        • Screen Resolution<br>
+                        • Timezone (geolocation hint)<br>
+                        • Language preferences<br>
+                        • Cookie/Privacy settings<br>
+                        <strong>Purpose:</strong> Create unique device fingerprint for risk assessment
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box client">3. Client: Generate Device ID</div>
+                    <div class="crypto-detail">
+                        <strong>Device ID:</strong> Cryptographically random 16-byte identifier<br>
+                        <strong>Storage:</strong> SessionStorage (browser session)<br>
+                        <strong>Purpose:</strong> Persistent device identification across sessions
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box client">4. Client: Send Device Data to Server</div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">5. Server: Create Device Fingerprint</div>
+                    <div class="crypto-detail">
+                        <strong>Fingerprint Hash:</strong> SHA-256(userAgent|platform|resolution|timezone|language)<br>
+                        <strong>Purpose:</strong> Create unique, comparable device signature<br>
+                        <strong>Security:</strong> Hash prevents reverse engineering of device characteristics
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">6. Server: Check for Existing Device</div>
+                    <div class="crypto-detail">
+                        <strong>Check Methods:</strong><br>
+                        1. Device ID match (if provided)<br>
+                        2. Fingerprint hash match<br>
+                        <strong>Purpose:</strong> Identify if device is already known
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">7a. New Device: Calculate Risk Score</div>
+                    <div class="crypto-detail">
+                        <strong>Risk Factors (New Device):</strong><br>
+                        • New device: +20 points<br>
+                        • No baseline for comparison<br>
+                        <strong>Risk Level:</strong> Medium (20/100)
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">7b. Existing Device: Compare & Assess Risk</div>
+                    <div class="crypto-detail">
+                        <strong>Risk Factors (Device Changes):</strong><br>
+                        • Timezone change: +30 points (high risk)<br>
+                        • Browser/OS change: +25 points (medium-high)<br>
+                        • Screen resolution change: +15 points (medium)<br>
+                        • Language change: +10 points (low-medium)<br>
+                        • Platform change: +20 points (high)<br>
+                        <strong>Risk Levels:</strong> Low (&lt;20), Medium (20-49), High (50-74), Critical (75+)
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">8. Server: Store Device Information</div>
+                    <div class="crypto-detail">
+                        <strong>Stored Data:</strong><br>
+                        • Device ID (unique identifier)<br>
+                        • Fingerprint hash (for comparison)<br>
+                        • Device characteristics (for display)<br>
+                        • First seen timestamp<br>
+                        • Last seen timestamp<br>
+                        • Risk score and level<br>
+                        • Trust status<br>
+                        • Binding method (registration/authentication)
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">9. Server: Return Device ID & Risk Assessment</div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box client">10. Client: Store Device ID (SessionStorage)</div>
+                </div>
+                
+                <div class="flow-step">
+                    <h4>🔐 Security Best Practices</h4>
+                    <p><strong>Privacy:</strong> Only collect necessary device characteristics. Avoid PII (Personally Identifiable Information).</p>
+                    <p><strong>Data Minimization:</strong> Store hashed fingerprints, not raw device data where possible.</p>
+                    <p><strong>Risk-Based Authentication:</strong> Use risk scores to trigger additional verification (MFA, email confirmation).</p>
+                    <p><strong>Device Revocation:</strong> Allow users to view and revoke trusted devices.</p>
+                    <p><strong>Anomaly Detection:</strong> Flag suspicious changes (geolocation jumps, device changes) for review.</p>
+                </div>
+                
+                <div class="flow-step">
+                    <h4>📊 Risk Scoring Guidelines</h4>
+                    <p><strong>Low Risk (0-19):</strong> No changes detected, device matches baseline. Normal authentication flow.</p>
+                    <p><strong>Medium Risk (20-49):</strong> Minor changes (language, screen resolution). May require additional verification.</p>
+                    <p><strong>High Risk (50-74):</strong> Significant changes (browser, platform). Should require MFA or email confirmation.</p>
+                    <p><strong>Critical Risk (75+):</strong> Major changes (timezone, multiple factors). Should block or require manual review.</p>
                 </div>
             </div>
         </div>
