@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FIDO2/WebAuthn Passkey Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+        
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        
+        .section {
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        
+        .section h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 20px;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #333;
+            font-weight: 500;
+        }
+        
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s;
+            width: 100%;
+        }
+        
+        button:hover {
+            background: #5568d3;
+        }
+        
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .message {
+            margin-top: 15px;
+            padding: 12px;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .message.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        
+        .users-list {
+            margin-top: 15px;
+        }
+        
+        .user-item {
+            padding: 8px;
+            background: white;
+            border-radius: 4px;
+            margin-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .info-box {
+            background: #e7f3ff;
+            border-left: 4px solid #2196F3;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+        }
+        
+        .info-box h3 {
+            color: #1976D2;
+            margin-bottom: 8px;
+            font-size: 16px;
+        }
+        
+        .info-box p {
+            color: #555;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .button-group button {
+            flex: 1;
+        }
+        
+        .how-it-works-btn {
+            background: #6c757d;
+            font-size: 14px;
+            padding: 10px 16px;
+        }
+        
+        .how-it-works-btn:hover {
+            background: #5a6268;
+        }
+        
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            overflow-y: auto;
+        }
+        
+        .modal-content {
+            background-color: white;
+            margin: 20px auto;
+            padding: 30px;
+            border-radius: 12px;
+            max-width: 900px;
+            width: 90%;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+        }
+        
+        .close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            line-height: 20px;
+        }
+        
+        .close:hover {
+            color: #000;
+        }
+        
+        .flow-diagram {
+            margin: 20px 0;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+        }
+        
+        .flow-step {
+            margin: 15px 0;
+            padding: 15px;
+            background: white;
+            border-left: 4px solid #667eea;
+            border-radius: 4px;
+        }
+        
+        .flow-step h4 {
+            color: #667eea;
+            margin-bottom: 8px;
+            font-size: 16px;
+        }
+        
+        .flow-step p {
+            color: #555;
+            font-size: 14px;
+            line-height: 1.6;
+            margin: 5px 0;
+        }
+        
+        .crypto-detail {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+        }
+        
+        .crypto-detail strong {
+            color: #856404;
+        }
+        
+        .arrow {
+            text-align: center;
+            font-size: 24px;
+            color: #667eea;
+            margin: 10px 0;
+        }
+        
+        .flow-visual {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 20px 0;
+        }
+        
+        .flow-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin: 5px 0;
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+            font-weight: 500;
+        }
+        
+        .flow-box.client {
+            background: linear-gradient(135deg, #2196F3 0%, #1976D2 100%);
+        }
+        
+        .flow-box.server {
+            background: linear-gradient(135deg, #4CAF50 0%, #388E3C 100%);
+        }
+        
+        .flow-box.authenticator {
+            background: linear-gradient(135deg, #FF9800 0%, #F57C00 100%);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h1 style="margin: 0;">🔐 FIDO2/WebAuthn Passkey Demo</h1>
+            <button class="how-it-works-btn" onclick="showArchitecture()" style="width: auto; padding: 10px 20px;">📋 Architecture & Tech</button>
+        </div>
+        
+        <div class="section">
+            <h2>1. Register (Create Passkey)</h2>
+            <div class="form-group">
+                <label for="regUsername">Username:</label>
+                <input type="text" id="regUsername" placeholder="Enter username">
+            </div>
+            <div class="button-group">
+                <button id="registerBtn" onclick="register()">Create Passkey</button>
+                <button class="how-it-works-btn" onclick="showRegistrationFlow()">How it works</button>
+            </div>
+            <div id="registerMessage"></div>
+        </div>
+        
+        <div class="section">
+            <h2>2. Authenticate (Use Passkey)</h2>
+            <div class="form-group">
+                <label for="authUsername">Username:</label>
+                <input type="text" id="authUsername" placeholder="Enter username">
+            </div>
+            <div class="button-group">
+                <button id="authenticateBtn" onclick="authenticate()">Authenticate with Passkey</button>
+                <button class="how-it-works-btn" onclick="showAuthenticationFlow()">How it works</button>
+            </div>
+            <div id="authenticateMessage"></div>
+        </div>
+        
+        <div class="section">
+            <h2>3. Account Recovery</h2>
+            <div class="form-group">
+                <label for="recoveryEmail">Email:</label>
+                <input type="email" id="recoveryEmail" placeholder="Enter your email" value="olga.leushina@gmail.com">
+            </div>
+            <div class="form-group">
+                <label for="recoveryMethod">Recovery Method:</label>
+                <select id="recoveryMethod" style="width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 6px; font-size: 16px;">
+                    <option value="code">6-Digit Code</option>
+                    <option value="link">Magic Link</option>
+                </select>
+            </div>
+            <div class="button-group">
+                <button id="recoveryBtn" onclick="initiateRecovery()">Send Recovery Code/Link</button>
+                <button class="how-it-works-btn" onclick="showRecoveryFlow()">How it works</button>
+            </div>
+            <div id="recoveryMessage"></div>
+            <div id="recoveryVerification" style="display: none; margin-top: 15px;">
+                <div class="form-group">
+                    <label for="recoveryCode" id="recoveryCodeLabel">Enter 6-Digit Code:</label>
+                    <input type="text" id="recoveryCode" placeholder="000000" maxlength="6" style="text-align: center; font-size: 24px; letter-spacing: 8px;" pattern="[0-9]*" inputmode="numeric">
+                </div>
+                <button onclick="verifyRecovery()">Verify Code</button>
+                <div id="recoveryVerifyMessage"></div>
+            </div>
+        </div>
+        
+        <div class="section">
+            <h2>Registered Users</h2>
+            <button onclick="loadUsers()">Refresh List</button>
+            <div id="usersList" class="users-list"></div>
+        </div>
+        
+        <div style="margin-top: 30px; padding-top: 20px; border-top: 2px solid #e0e0e0;">
+            <h3 style="text-align: center; color: #667eea; margin-bottom: 20px;">📚 Implementation Approaches</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                <button class="how-it-works-btn" onclick="showImplementationApproaches()" style="width: 100%; padding: 15px; font-size: 16px;">
+                    🔐 Passkey Implementation Approaches
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Registration Flow Modal -->
+    <div id="registrationModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('registrationModal')">&times;</span>
+            <h2>🔐 Registration Flow - How Passkeys Are Created</h2>
+            <div class="flow-diagram">
+                <div class="flow-visual">
+                    <div class="flow-box client">1. Client: User enters username</div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box client">2. Client: Request registration challenge</div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">3. Server: Generate random challenge (32 bytes)</div>
+                    <div class="crypto-detail">
+                        <strong>Cryptography:</strong> Using Web Crypto API's getRandomValues()<br>
+                        <strong>Challenge:</strong> Base64url encoded random bytes<br>
+                        <strong>Purpose:</strong> Prevents replay attacks, ensures freshness
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">4. Server: Generate user ID (16 bytes)</div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">5. Server: Send challenge + user info to client</div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box client">6. Client: Call navigator.credentials.create()</div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box authenticator">7. Authenticator: Generate key pair</div>
+                    <div class="crypto-detail">
+                        <strong>Cryptography:</strong> ECDSA P-256 (ES256) or RSA (RS256)<br>
+                        <strong>Private Key:</strong> Generated and stored securely on device<br>
+                        <strong>Public Key:</strong> Will be sent to server<br>
+                        <strong>Security:</strong> Private key NEVER leaves the authenticator
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box authenticator">8. Authenticator: Create attestation</div>
+                    <div class="crypto-detail">
+                        <strong>Attestation Object:</strong> CBOR-encoded structure containing:<br>
+                        • Authenticator data (RP ID hash, flags, counter)<br>
+                        • Attestation statement (proves authenticator type)<br>
+                        • Public key in COSE format<br>
+                        <strong>Purpose:</strong> Proves the credential was created by a genuine authenticator
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box authenticator">9. Authenticator: Sign client data</div>
+                    <div class="crypto-detail">
+                        <strong>Client Data JSON:</strong> Contains challenge, origin, type<br>
+                        <strong>Hash:</strong> SHA-256(clientDataJSON)<br>
+                        <strong>Signature:</strong> ECDSA signature over hash using private key
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box client">10. Client: Send credential to server</div>
+                    <div class="crypto-detail">
+                        <strong>Credential ID:</strong> Unique identifier for this credential<br>
+                        <strong>Public Key:</strong> Extracted from attestation object<br>
+                        <strong>Attestation:</strong> Proof of authenticator authenticity
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">11. Server: Verify attestation</div>
+                    <div class="crypto-detail">
+                        <strong>Verification Steps:</strong><br>
+                        1. Parse and verify clientDataJSON (check challenge, origin, type)<br>
+                        2. Verify challenge matches stored challenge<br>
+                        3. Verify attestation signature (in production: full chain verification)<br>
+                        4. Extract public key from attestation object
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">12. Server: Store credential</div>
+                    <div class="crypto-detail">
+                        <strong>Stored Data:</strong><br>
+                        • Credential ID (for lookup)<br>
+                        • Public Key (for signature verification)<br>
+                        • User ID<br>
+                        • Counter (for replay protection)
+                    </div>
+                </div>
+                
+                <div class="flow-step">
+                    <h4>🔑 Key Security Properties</h4>
+                    <p><strong>Private Key Isolation:</strong> The private key never leaves the authenticator device. Only the public key is stored on the server.</p>
+                    <p><strong>Challenge-Response:</strong> Each registration uses a unique, time-limited challenge to prevent replay attacks.</p>
+                    <p><strong>Origin Binding:</strong> Credentials are cryptographically bound to the origin (domain), preventing phishing.</p>
+                    <p><strong>User Verification:</strong> Requires biometric or PIN confirmation before key generation.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Authentication Flow Modal -->
+    <div id="authenticationModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('authenticationModal')">&times;</span>
+            <h2>🔓 Authentication Flow - How Passkeys Are Used</h2>
+            <div class="flow-diagram">
+                <div class="flow-visual">
+                    <div class="flow-box client">1. Client: User enters username</div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box client">2. Client: Request authentication challenge</div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">3. Server: Look up user credentials</div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">4. Server: Generate random challenge (32 bytes)</div>
+                    <div class="crypto-detail">
+                        <strong>Cryptography:</strong> Using Web Crypto API's getRandomValues()<br>
+                        <strong>Challenge:</strong> Base64url encoded random bytes<br>
+                        <strong>Purpose:</strong> Ensures each authentication is unique, prevents replay attacks
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">5. Server: Send challenge + allowed credential IDs</div>
+                    <div class="crypto-detail">
+                        <strong>Allow Credentials:</strong> List of credential IDs for this user<br>
+                        <strong>Purpose:</strong> Tells browser which credentials can be used
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box client">6. Client: Call navigator.credentials.get()</div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box authenticator">7. Authenticator: Find matching credential</div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box authenticator">8. Authenticator: Prompt user (biometric/PIN)</div>
+                    <div class="crypto-detail">
+                        <strong>User Verification:</strong> Requires user presence and verification<br>
+                        <strong>Security:</strong> Ensures the legitimate user is authenticating
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box authenticator">9. Authenticator: Sign challenge</div>
+                    <div class="crypto-detail">
+                        <strong>Authenticator Data:</strong> Contains:<br>
+                        • RP ID hash (32 bytes)<br>
+                        • Flags (user present, user verified, etc.)<br>
+                        • Signature counter (prevents replay)<br>
+                        <strong>Client Data Hash:</strong> SHA-256(clientDataJSON)<br>
+                        <strong>Data to Sign:</strong> authenticatorData || clientDataHash<br>
+                        <strong>Signature:</strong> ECDSA signature using private key
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box client">10. Client: Send assertion to server</div>
+                    <div class="crypto-detail">
+                        <strong>Assertion Contains:</strong><br>
+                        • Credential ID<br>
+                        • Authenticator data<br>
+                        • Client data JSON<br>
+                        • Cryptographic signature
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">11. Server: Look up credential by ID</div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">12. Server: Verify signature</div>
+                    <div class="crypto-detail">
+                        <strong>Verification Steps:</strong><br>
+                        1. Parse clientDataJSON and verify challenge matches<br>
+                        2. Verify origin matches expected origin<br>
+                        3. Verify type is "webauthn.get"<br>
+                        4. Hash clientDataJSON: hash = SHA-256(clientDataJSON)<br>
+                        5. Concatenate: data = authenticatorData || hash<br>
+                        6. Verify signature: ECDSA_verify(publicKey, data, signature)<br>
+                        7. Check authenticator data flags (user present, user verified)<br>
+                        8. Verify counter is greater than stored counter (replay protection)
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">13. Server: Update counter & authenticate user</div>
+                    <div class="crypto-detail">
+                        <strong>Counter Update:</strong> Store new counter value<br>
+                        <strong>Purpose:</strong> Prevents replay of old signatures
+                    </div>
+                </div>
+                
+                <div class="flow-step">
+                    <h4>🔑 Key Security Properties</h4>
+                    <p><strong>Cryptographic Proof:</strong> The signature proves the user has the private key without revealing it.</p>
+                    <p><strong>Challenge-Response:</strong> Each authentication uses a unique challenge, making old signatures useless.</p>
+                    <p><strong>Replay Protection:</strong> The counter ensures signatures can't be reused even if intercepted.</p>
+                    <p><strong>User Presence:</strong> Requires physical interaction (biometric/PIN) for each authentication.</p>
+                    <p><strong>Origin Binding:</strong> Credentials only work on the registered domain, preventing phishing.</p>
+                </div>
+                
+                <div class="flow-step">
+                    <h4>🔐 Cryptographic Details</h4>
+                    <p><strong>Signature Algorithm:</strong> ECDSA with P-256 curve (ES256) or RSA-PSS (RS256)</p>
+                    <p><strong>Hash Function:</strong> SHA-256 for hashing client data</p>
+                    <p><strong>Key Format:</strong> Public keys stored in COSE (CBOR Object Signing and Encryption) format</p>
+                    <p><strong>Encoding:</strong> Base64url encoding for web transport</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Architecture Modal -->
+    <div id="architectureModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('architectureModal')">&times;</span>
+            <h2>🏗️ Application Architecture & Technology Stack</h2>
+            
+            <div class="flow-diagram">
+                <div class="flow-step">
+                    <h4>📐 High-Level Architecture</h4>
+                    <div style="margin: 20px 0;">
+                        <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 10px 0;">
+                            <h5 style="color: #667eea; margin-bottom: 10px;">Client Layer (Browser)</h5>
+                            <p><strong>HTML/CSS/JavaScript</strong> - Vanilla web technologies</p>
+                            <p>• WebAuthn API integration</p>
+                            <p>• User interface and interactions</p>
+                            <p>• Cryptographic operations (Web Crypto API)</p>
+                        </div>
+                        <div style="text-align: center; margin: 15px 0; font-size: 24px;">↓</div>
+                        <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 10px 0;">
+                            <h5 style="color: #4CAF50; margin-bottom: 10px;">Server Layer (Node.js)</h5>
+                            <p><strong>HTTP Server</strong> - Built-in Node.js http module</p>
+                            <p>• Challenge generation and verification</p>
+                            <p>• Credential storage and management</p>
+                            <p>• Recovery code/token handling</p>
+                        </div>
+                        <div style="text-align: center; margin: 15px 0; font-size: 24px;">↓</div>
+                        <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 10px 0;">
+                            <h5 style="color: #FF9800; margin-bottom: 10px;">Storage Layer (In-Memory)</h5>
+                            <p><strong>JavaScript Maps</strong> - No persistent storage</p>
+                            <p>• Users and credentials</p>
+                            <p>• Challenges and recovery codes</p>
+                            <p>• Email-to-username mapping</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="flow-step">
+                    <h4>🔑 Core Features</h4>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin: 15px 0;">
+                        <div style="background: white; padding: 15px; border-radius: 6px; border-left: 4px solid #667eea;">
+                            <h5 style="color: #667eea; margin-bottom: 8px;">1. Registration</h5>
+                            <p style="font-size: 14px; color: #555;">Create new passkeys using WebAuthn API with platform authenticators (Touch ID, Face ID, Windows Hello)</p>
+                        </div>
+                        <div style="background: white; padding: 15px; border-radius: 6px; border-left: 4px solid #4CAF50;">
+                            <h5 style="color: #4CAF50; margin-bottom: 8px;">2. Authentication</h5>
+                            <p style="font-size: 14px; color: #555;">Sign in using existing passkeys with cryptographic signature verification</p>
+                        </div>
+                        <div style="background: white; padding: 15px; border-radius: 6px; border-left: 4px solid #FF9800;">
+                            <h5 style="color: #FF9800; margin-bottom: 8px;">3. Account Recovery</h5>
+                            <p style="font-size: 14px; color: #555;">Recover accounts using 6-digit codes or magic links sent via email</p>
+                        </div>
+                        <div style="background: white; padding: 15px; border-radius: 6px; border-left: 4px solid #2196F3;">
+                            <h5 style="color: #2196F3; margin-bottom: 8px;">4. Educational Diagrams</h5>
+                            <p style="font-size: 14px; color: #555;">Detailed flow diagrams showing cryptographic operations and security properties</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="flow-step">
+                    <h4>🛠️ Technology Stack</h4>
+                    <div style="margin: 15px 0;">
+                        <h5 style="color: #667eea; margin: 15px 0 10px 0;">Frontend Technologies</h5>
+                        <table style="width: 100%; border-collapse: collapse;">
+                            <tr style="background: #f8f9fa;">
+                                <td style="padding: 10px; border: 1px solid #ddd; font-weight: 600;">Technology</td>
+                                <td style="padding: 10px; border: 1px solid #ddd; font-weight: 600;">Purpose</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; border: 1px solid #ddd;"><strong>HTML5</strong></td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Structure and semantic markup</td>
+                            </tr>
+                            <tr style="background: #f8f9fa;">
+                                <td style="padding: 10px; border: 1px solid #ddd;"><strong>CSS3</strong></td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Styling and responsive design</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; border: 1px solid #ddd;"><strong>Vanilla JavaScript</strong></td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Client-side logic and WebAuthn API integration</td>
+                            </tr>
+                            <tr style="background: #f8f9fa;">
+                                <td style="padding: 10px; border: 1px solid #ddd;"><strong>WebAuthn API</strong></td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Passwordless authentication (built into browsers)</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; border: 1px solid #ddd;"><strong>Web Crypto API</strong></td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Cryptographic operations (hashing, random generation)</td>
+                            </tr>
+                        </table>
+                    </div>
+                    
+                    <div style="margin: 15px 0;">
+                        <h5 style="color: #4CAF50; margin: 15px 0 10px 0;">Backend Technologies</h5>
+                        <table style="width: 100%; border-collapse: collapse;">
+                            <tr style="background: #f8f9fa;">
+                                <td style="padding: 10px; border: 1px solid #ddd; font-weight: 600;">Technology</td>
+                                <td style="padding: 10px; border: 1px solid #ddd; font-weight: 600;">Purpose</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; border: 1px solid #ddd;"><strong>Node.js</strong></td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">JavaScript runtime environment (v18+)</td>
+                            </tr>
+                            <tr style="background: #f8f9fa;">
+                                <td style="padding: 10px; border: 1px solid #ddd;"><strong>http module</strong></td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Built-in HTTP server (no Express needed)</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; border: 1px solid #ddd;"><strong>Web Crypto API</strong></td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Server-side cryptographic operations</td>
+                            </tr>
+                            <tr style="background: #f8f9fa;">
+                                <td style="padding: 10px; border: 1px solid #ddd;"><strong>fs module</strong></td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">File system access for serving static files</td>
+                            </tr>
+                        </table>
+                    </div>
+                    
+                    <div style="margin: 15px 0;">
+                        <h5 style="color: #FF9800; margin: 15px 0 10px 0;">Storage & Data</h5>
+                        <table style="width: 100%; border-collapse: collapse;">
+                            <tr style="background: #f8f9fa;">
+                                <td style="padding: 10px; border: 1px solid #ddd; font-weight: 600;">Technology</td>
+                                <td style="padding: 10px; border: 1px solid #ddd; font-weight: 600;">Purpose</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; border: 1px solid #ddd;"><strong>JavaScript Map</strong></td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">In-memory key-value storage (no persistence)</td>
+                            </tr>
+                            <tr style="background: #f8f9fa;">
+                                <td style="padding: 10px; border: 1px solid #ddd;"><strong>No Database</strong></td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">All data stored in memory (resets on server restart)</td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+                
+                <div class="flow-step">
+                    <h4>🔐 Cryptographic Algorithms</h4>
+                    <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; margin: 10px 0; border-radius: 4px;">
+                        <p style="margin: 5px 0;"><strong>Key Generation:</strong> ECDSA P-256 (ES256) or RSA (RS256)</p>
+                        <p style="margin: 5px 0;"><strong>Hashing:</strong> SHA-256 for all hash operations</p>
+                        <p style="margin: 5px 0;"><strong>Random Generation:</strong> Cryptographically Secure Pseudorandom Number Generator (CSPRNG)</p>
+                        <p style="margin: 5px 0;"><strong>Encoding:</strong> Base64url for web-safe encoding</p>
+                        <p style="margin: 5px 0;"><strong>Key Format:</strong> COSE (CBOR Object Signing and Encryption) for public keys</p>
+                    </div>
+                </div>
+                
+                <div class="flow-step">
+                    <h4>📦 Dependencies</h4>
+                    <div style="background: #d4edda; border-left: 4px solid #28a745; padding: 15px; margin: 10px 0; border-radius: 4px;">
+                        <p style="margin: 5px 0; font-weight: 600;">Zero External Dependencies!</p>
+                        <p style="margin: 5px 0;">This application uses only built-in Node.js and browser APIs:</p>
+                        <ul style="margin: 10px 0; padding-left: 20px;">
+                            <li>No npm packages required</li>
+                            <li>No frameworks (React, Express, etc.)</li>
+                            <li>No databases</li>
+                            <li>No third-party services</li>
+                        </ul>
+                        <p style="margin: 5px 0; font-size: 14px; color: #155724;">This minimal approach helps understand FIDO2/WebAuthn fundamentals without abstraction layers.</p>
+                    </div>
+                </div>
+                
+                <div class="flow-step">
+                    <h4>🏛️ Architecture Principles</h4>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 15px 0;">
+                        <div style="background: white; padding: 12px; border-radius: 6px; border: 1px solid #e0e0e0;">
+                            <strong>Minimalism</strong><br>
+                            <span style="font-size: 13px; color: #666;">No unnecessary abstractions</span>
+                        </div>
+                        <div style="background: white; padding: 12px; border-radius: 6px; border: 1px solid #e0e0e0;">
+                            <strong>Educational</strong><br>
+                            <span style="font-size: 13px; color: #666;">Clear, understandable code</span>
+                        </div>
+                        <div style="background: white; padding: 12px; border-radius: 6px; border: 1px solid #e0e0e0;">
+                            <strong>Self-Contained</strong><br>
+                            <span style="font-size: 13px; color: #666;">No external dependencies</span>
+                        </div>
+                        <div style="background: white; padding: 12px; border-radius: 6px; border: 1px solid #e0e0e0;">
+                            <strong>In-Memory</strong><br>
+                            <span style="font-size: 13px; color: #666;">No persistent storage</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="flow-step">
+                    <h4>📊 Data Flow</h4>
+                    <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 10px 0;">
+                        <p style="margin: 8px 0;"><strong>Registration Flow:</strong> Client → Server (challenge) → Authenticator (key gen) → Server (credential storage)</p>
+                        <p style="margin: 8px 0;"><strong>Authentication Flow:</strong> Client → Server (challenge) → Authenticator (sign) → Server (verification)</p>
+                        <p style="margin: 8px 0;"><strong>Recovery Flow:</strong> Client → Server (code/token gen) → Email (simulated) → Client → Server (verification)</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Implementation Approaches Modal -->
+    <div id="implementationModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('implementationModal')">&times;</span>
+            <h2>🔐 Passkey Implementation Approaches</h2>
+            <p style="color: #666; margin-bottom: 30px;">Different strategies for implementing passkeys across platforms and use cases</p>
+            
+            <div class="flow-diagram">
+                <!-- Web Implementations -->
+                <div class="flow-step">
+                    <h4>🌐 Web Application Implementations</h4>
+                    
+                    <div style="background: #e7f3ff; border-left: 4px solid #2196F3; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #1976D2; margin-bottom: 10px;">1. Direct WebAuthn API (This Demo)</h5>
+                        <p><strong>Approach:</strong> Use browser's built-in WebAuthn API directly</p>
+                        <p><strong>Pros:</strong> No dependencies, full control, educational value</p>
+                        <p><strong>Cons:</strong> More code to maintain, need to handle all edge cases</p>
+                        <p><strong>Use Case:</strong> Learning, small projects, custom requirements</p>
+                        <div class="crypto-detail">
+                            <strong>Implementation:</strong> navigator.credentials.create() and navigator.credentials.get()<br>
+                            <strong>Storage:</strong> Browser manages keys, server stores public keys<br>
+                            <strong>Platform Support:</strong> All modern browsers (Chrome, Firefox, Safari, Edge)
+                        </div>
+                    </div>
+                    
+                    <div style="background: #fff3e0; border-left: 4px solid #FF9800; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #F57C00; margin-bottom: 10px;">2. Identity Provider (IdP) Integration</h5>
+                        <p><strong>Approach:</strong> Use third-party services like Auth0, Okta, Firebase Auth</p>
+                        <p><strong>Pros:</strong> Pre-built UI, user management, analytics, compliance</p>
+                        <p><strong>Cons:</strong> Vendor lock-in, costs, less control</p>
+                        <p><strong>Use Case:</strong> Enterprise apps, rapid development, compliance needs</p>
+                        <div class="crypto-detail">
+                            <strong>Providers:</strong> Auth0, Okta, Firebase, AWS Cognito, Azure AD<br>
+                            <strong>Implementation:</strong> SDK integration, OAuth/OIDC flows<br>
+                            <strong>Key Storage:</strong> Managed by provider (browser or cloud)
+                        </div>
+                    </div>
+                    
+                    <div style="background: #f3e5f5; border-left: 4px solid #9C27B0; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #7B1FA2; margin-bottom: 10px;">3. Hardware Security Tokens (FIDO2)</h5>
+                        <p><strong>Approach:</strong> External hardware devices (YubiKey, Titan Security Key)</p>
+                        <p><strong>Pros:</strong> Highest security, portable, works across devices</p>
+                        <p><strong>Cons:</strong> Physical device required, additional cost</p>
+                        <p><strong>Use Case:</strong> High-security environments, enterprise, compliance</p>
+                        <div class="crypto-detail">
+                            <strong>Protocol:</strong> CTAP2 (Client to Authenticator Protocol)<br>
+                            <strong>Connection:</strong> USB, NFC, Bluetooth Low Energy<br>
+                            <strong>Key Storage:</strong> Secure element in hardware token<br>
+                            <strong>Implementation:</strong> WebAuthn with authenticatorAttachment: "cross-platform"
+                        </div>
+                    </div>
+                    
+                    <div style="background: #e8f5e9; border-left: 4px solid #4CAF50; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #388E3C; margin-bottom: 10px;">4. HSM (Hardware Security Module) Backend</h5>
+                        <p><strong>Approach:</strong> Server-side HSM for key management and operations</p>
+                        <p><strong>Pros:</strong> Centralized key management, compliance (FIPS 140-2), audit trails</p>
+                        <p><strong>Cons:</strong> High cost, complexity, requires infrastructure</p>
+                        <p><strong>Use Case:</strong> Financial services, healthcare, government, enterprise</p>
+                        <div class="crypto-detail">
+                            <strong>HSM Providers:</strong> AWS CloudHSM, Azure Dedicated HSM, Google Cloud HSM<br>
+                            <strong>Key Operations:</strong> Key generation, signing, verification in HSM<br>
+                            <strong>Integration:</strong> PKCS#11, JCE, or cloud HSM APIs<br>
+                            <strong>Note:</strong> Keys stored in HSM, not in browser/device
+                        </div>
+                    </div>
+                    
+                    <div style="background: #fff9c4; border-left: 4px solid #FBC02D; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #F9A825; margin-bottom: 10px;">5. WebAuthn Libraries</h5>
+                        <p><strong>Approach:</strong> Use libraries like @simplewebauthn/server, webauthn-lib</p>
+                        <p><strong>Pros:</strong> Handles complexity, well-tested, community support</p>
+                        <p><strong>Cons:</strong> Dependency management, less control</p>
+                        <p><strong>Use Case:</strong> Production apps, standard implementations</p>
+                        <div class="crypto-detail">
+                            <strong>Popular Libraries:</strong><br>
+                            • @simplewebauthn/server (TypeScript/Node.js)<br>
+                            • webauthn-lib (Python)<br>
+                            • go-webauthn (Go)<br>
+                            • webauthn4j (Java)<br>
+                            <strong>Features:</strong> Attestation verification, signature validation, challenge management
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- iOS Implementations -->
+                <div class="flow-step">
+                    <h4>🍎 iOS Application Implementations</h4>
+                    
+                    <div style="background: #e3f2fd; border-left: 4px solid #2196F3; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #1976D2; margin-bottom: 10px;">1. ASWebAuthenticationSession (Web-based)</h5>
+                        <p><strong>Approach:</strong> Use WebAuthn in embedded web view</p>
+                        <p><strong>Pros:</strong> Easy integration, works with existing web infrastructure</p>
+                        <p><strong>Cons:</strong> Web view overhead, less native feel</p>
+                        <div class="crypto-detail">
+                            <strong>API:</strong> ASWebAuthenticationSession<br>
+                            <strong>Platform:</strong> iOS 12+<br>
+                            <strong>Key Storage:</strong> iCloud Keychain (synced across devices)
+                        </div>
+                    </div>
+                    
+                    <div style="background: #f3e5f5; border-left: 4px solid #9C27B0; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #7B1FA2; margin-bottom: 10px;">2. LocalAuthentication + Secure Enclave</h5>
+                        <p><strong>Approach:</strong> Native iOS authentication with Secure Enclave</p>
+                        <p><strong>Pros:</strong> Native UX, highest security, Face ID/Touch ID integration</p>
+                        <p><strong>Cons:</strong> iOS-only, requires native development</p>
+                        <div class="crypto-detail">
+                            <strong>APIs:</strong> LocalAuthentication, Security framework<br>
+                            <strong>Key Storage:</strong> Secure Enclave (hardware-isolated)<br>
+                            <strong>Biometrics:</strong> Face ID, Touch ID, or passcode<br>
+                            <strong>Platform:</strong> iOS 11+ (Secure Enclave on A7+)
+                        </div>
+                    </div>
+                    
+                    <div style="background: #fff3e0; border-left: 4px solid #FF9800; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #F57C00; margin-bottom: 10px;">3. Passkeys API (iOS 16+)</h5>
+                        <p><strong>Approach:</strong> Native Passkeys API with iCloud Keychain sync</p>
+                        <p><strong>Pros:</strong> Native, seamless UX, cross-device sync, industry standard</p>
+                        <p><strong>Cons:</strong> iOS 16+ only, requires Apple ecosystem</p>
+                        <div class="crypto-detail">
+                            <strong>API:</strong> AuthenticationServices framework<br>
+                            <strong>Features:</strong> ASAuthorizationController, ASAuthorizationPlatformPublicKeyCredential<br>
+                            <strong>Key Storage:</strong> iCloud Keychain (end-to-end encrypted)<br>
+                            <strong>Sync:</strong> Automatic across Apple devices signed into same iCloud account<br>
+                            <strong>Platform:</strong> iOS 16+, iPadOS 16+, macOS 13+
+                        </div>
+                    </div>
+                    
+                    <div style="background: #e8f5e9; border-left: 4px solid #4CAF50; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #388E3C; margin-bottom: 10px;">4. Third-Party SDKs</h5>
+                        <p><strong>Approach:</strong> Use SDKs like Auth0, Firebase, Okta</p>
+                        <p><strong>Pros:</strong> Pre-built UI, user management, analytics</p>
+                        <p><strong>Cons:</strong> Vendor dependency, costs</p>
+                        <div class="crypto-detail">
+                            <strong>SDKs:</strong> Auth0.swift, Firebase Auth, Okta Auth SDK<br>
+                            <strong>Integration:</strong> CocoaPods, Swift Package Manager<br>
+                            <strong>Key Storage:</strong> Managed by SDK (typically iCloud Keychain)
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Android Implementations -->
+                <div class="flow-step">
+                    <h4>🤖 Android Application Implementations</h4>
+                    
+                    <div style="background: #e8f5e9; border-left: 4px solid #4CAF50; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #388E3C; margin-bottom: 10px;">1. WebView with WebAuthn</h5>
+                        <p><strong>Approach:</strong> Use WebAuthn API in Android WebView</p>
+                        <p><strong>Pros:</strong> Easy integration, works with web infrastructure</p>
+                        <p><strong>Cons:</strong> Web view overhead, less native feel</p>
+                        <div class="crypto-detail">
+                            <strong>Component:</strong> WebView with JavaScript interface<br>
+                            <strong>Platform:</strong> Android 7.0+ (API 24+)<br>
+                            <strong>Key Storage:</strong> Google Password Manager (synced)
+                        </div>
+                    </div>
+                    
+                    <div style="background: #fff3e0; border-left: 4px solid #FF9800; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #F57C00; margin-bottom: 10px;">2. Google Play Services (Passkeys API)</h5>
+                        <p><strong>Approach:</strong> Native Android Passkeys API</p>
+                        <p><strong>Pros:</strong> Native UX, seamless integration, Google ecosystem</p>
+                        <p><strong>Cons:</strong> Requires Google Play Services, Android 9+</p>
+                        <div class="crypto-detail">
+                            <strong>API:</strong> Credential Manager API (androidx.credentials)<br>
+                            <strong>Features:</strong> PublicKeyCredential, biometric authentication<br>
+                            <strong>Key Storage:</strong> Google Password Manager (hardware-backed)<br>
+                            <strong>Sync:</strong> Automatic across Android devices signed into same Google account<br>
+                            <strong>Platform:</strong> Android 9+ (API 28+), requires Google Play Services
+                        </div>
+                    </div>
+                    
+                    <div style="background: #f3e5f5; border-left: 4px solid #9C27B0; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #7B1FA2; margin-bottom: 10px;">3. Android Keystore + BiometricPrompt</h5>
+                        <p><strong>Approach:</strong> Use Android Keystore with biometric authentication</p>
+                        <p><strong>Pros:</strong> Full control, hardware-backed security, no Google dependency</p>
+                        <p><strong>Cons:</strong> More complex, need to implement FIDO2 protocol</p>
+                        <div class="crypto-detail">
+                            <strong>APIs:</strong> KeyStore, BiometricPrompt, KeyGenerator<br>
+                            <strong>Key Storage:</strong> Android Keystore (hardware-backed on supported devices)<br>
+                            <strong>Biometrics:</strong> Fingerprint, Face unlock, or device PIN<br>
+                            <strong>Platform:</strong> Android 6.0+ (API 23+) for BiometricPrompt<br>
+                            <strong>Security:</strong> Hardware Security Module (HSM) on modern devices
+                        </div>
+                    </div>
+                    
+                    <div style="background: #e7f3ff; border-left: 4px solid #2196F3; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #1976D2; margin-bottom: 10px;">4. FIDO2 Client Library</h5>
+                        <p><strong>Approach:</strong> Use libraries like fido2-lib, webauthn-lib</p>
+                        <p><strong>Pros:</strong> Handles FIDO2 complexity, well-tested</p>
+                        <p><strong>Cons:</strong> Dependency management, may need customization</p>
+                        <div class="crypto-detail">
+                            <strong>Libraries:</strong> fido2-lib (Java/Kotlin), webauthn-lib<br>
+                            <strong>Integration:</strong> Gradle/Maven dependencies<br>
+                            <strong>Key Storage:</strong> Typically uses Android Keystore
+                        </div>
+                    </div>
+                    
+                    <div style="background: #fff9c4; border-left: 4px solid #FBC02D; padding: 15px; margin: 15px 0; border-radius: 4px;">
+                        <h5 style="color: #F9A825; margin-bottom: 10px;">5. Third-Party SDKs</h5>
+                        <p><strong>Approach:</strong> Use SDKs like Auth0, Firebase, Okta</p>
+                        <p><strong>Pros:</strong> Pre-built UI, user management, cross-platform</p>
+                        <p><strong>Cons:</strong> Vendor dependency, costs</p>
+                        <div class="crypto-detail">
+                            <strong>SDKs:</strong> Auth0 Android, Firebase Auth, Okta Auth SDK<br>
+                            <strong>Integration:</strong> Gradle dependencies<br>
+                            <strong>Key Storage:</strong> Managed by SDK (typically Android Keystore)
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Comparison Table -->
+                <div class="flow-step">
+                    <h4>📊 Implementation Comparison</h4>
+                    <div style="overflow-x: auto; margin: 15px 0;">
+                        <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+                            <tr style="background: #667eea; color: white;">
+                                <th style="padding: 12px; border: 1px solid #ddd; text-align: left;">Approach</th>
+                                <th style="padding: 12px; border: 1px solid #ddd; text-align: left;">Security</th>
+                                <th style="padding: 12px; border: 1px solid #ddd; text-align: left;">Complexity</th>
+                                <th style="padding: 12px; border: 1px solid #ddd; text-align: left;">Cost</th>
+                                <th style="padding: 12px; border: 1px solid #ddd; text-align: left;">Best For</th>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; border: 1px solid #ddd;"><strong>Direct WebAuthn</strong></td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">High</td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">High</td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Free</td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Learning, custom needs</td>
+                            </tr>
+                            <tr style="background: #f8f9fa;">
+                                <td style="padding: 10px; border: 1px solid #ddd;"><strong>Identity Provider</strong></td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">High</td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Low</td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">$$</td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Enterprise, rapid dev</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; border: 1px solid #ddd;"><strong>Hardware Tokens</strong></td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Very High</td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Medium</td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">$$</td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">High-security, compliance</td>
+                            </tr>
+                            <tr style="background: #f8f9fa;">
+                                <td style="padding: 10px; border: 1px solid #ddd;"><strong>HSM Backend</strong></td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Very High</td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Very High</td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">$$$</td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Financial, healthcare</td>
+                            </tr>
+                            <tr>
+                                <td style="padding: 10px; border: 1px solid #ddd;"><strong>WebAuthn Libraries</strong></td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">High</td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Medium</td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Free</td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Production apps</td>
+                            </tr>
+                            <tr style="background: #f8f9fa;">
+                                <td style="padding: 10px; border: 1px solid #ddd;"><strong>Native APIs (iOS/Android)</strong></td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Very High</td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Medium</td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Free</td>
+                                <td style="padding: 10px; border: 1px solid #ddd;">Native mobile apps</td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- Key Storage Options -->
+                <div class="flow-step">
+                    <h4>🔐 Key Storage Options</h4>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; margin: 15px 0;">
+                        <div style="background: white; padding: 15px; border-radius: 6px; border: 2px solid #4CAF50;">
+                            <h5 style="color: #388E3C; margin-bottom: 8px;">1. Browser/OS Keychain</h5>
+                            <p style="font-size: 14px; color: #555;">• iCloud Keychain (iOS/macOS)</p>
+                            <p style="font-size: 14px; color: #555;">• Google Password Manager (Android)</p>
+                            <p style="font-size: 14px; color: #555;">• Windows Hello (Windows)</p>
+                            <p style="font-size: 14px; color: #555;"><strong>Pros:</strong> Free, synced, user-friendly</p>
+                            <p style="font-size: 14px; color: #555;"><strong>Cons:</strong> Platform-specific</p>
+                        </div>
+                        <div style="background: white; padding: 15px; border-radius: 6px; border: 2px solid #FF9800;">
+                            <h5 style="color: #F57C00; margin-bottom: 8px;">2. Hardware Security Module</h5>
+                            <p style="font-size: 14px; color: #555;">• Secure Enclave (iOS)</p>
+                            <p style="font-size: 14px; color: #555;">• Android Keystore (Android)</p>
+                            <p style="font-size: 14px; color: #555;">• TPM (Windows/Linux)</p>
+                            <p style="font-size: 14px; color: #555;"><strong>Pros:</strong> Hardware-isolated, highest security</p>
+                            <p style="font-size: 14px; color: #555;"><strong>Cons:</strong> Device-specific</p>
+                        </div>
+                        <div style="background: white; padding: 15px; border-radius: 6px; border: 2px solid #9C27B0;">
+                            <h5 style="color: #7B1FA2; margin-bottom: 8px;">3. External Hardware Tokens</h5>
+                            <p style="font-size: 14px; color: #555;">• YubiKey</p>
+                            <p style="font-size: 14px; color: #555;">• Titan Security Key</p>
+                            <p style="font-size: 14px; color: #555;">• Other FIDO2 tokens</p>
+                            <p style="font-size: 14px; color: #555;"><strong>Pros:</strong> Portable, cross-platform</p>
+                            <p style="font-size: 14px; color: #555;"><strong>Cons:</strong> Physical device required</p>
+                        </div>
+                        <div style="background: white; padding: 15px; border-radius: 6px; border: 2px solid #2196F3;">
+                            <h5 style="color: #1976D2; margin-bottom: 8px;">4. Cloud HSM</h5>
+                            <p style="font-size: 14px; color: #555;">• AWS CloudHSM</p>
+                            <p style="font-size: 14px; color: #555;">• Azure Dedicated HSM</p>
+                            <p style="font-size: 14px; color: #555;">• Google Cloud HSM</p>
+                            <p style="font-size: 14px; color: #555;"><strong>Pros:</strong> Centralized, compliant, scalable</p>
+                            <p style="font-size: 14px; color: #555;"><strong>Cons:</strong> High cost, complexity</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Recommendations -->
+                <div class="flow-step">
+                    <h4>💡 Recommendations by Use Case</h4>
+                    <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; margin: 10px 0;">
+                        <p style="margin: 10px 0;"><strong>🌐 Web Applications:</strong> Direct WebAuthn API or WebAuthn libraries (@simplewebauthn/server)</p>
+                        <p style="margin: 10px 0;"><strong>🍎 iOS Native Apps:</strong> Passkeys API (iOS 16+) or LocalAuthentication + Secure Enclave</p>
+                        <p style="margin: 10px 0;"><strong>🤖 Android Native Apps:</strong> Credential Manager API or Android Keystore + BiometricPrompt</p>
+                        <p style="margin: 10px 0;"><strong>🏢 Enterprise:</strong> Identity Provider (Auth0, Okta) or HSM backend</p>
+                        <p style="margin: 10px 0;"><strong>🔒 High Security:</strong> Hardware tokens or HSM backend</p>
+                        <p style="margin: 10px 0;"><strong>💰 Financial/Healthcare:</strong> HSM backend with compliance certifications</p>
+                        <p style="margin: 10px 0;"><strong>📚 Learning/Education:</strong> Direct WebAuthn API (like this demo)</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Recovery Flow Modal -->
+    <div id="recoveryModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal('recoveryModal')">&times;</span>
+            <h2>🔑 Account Recovery Flow</h2>
+            <div class="flow-diagram">
+                <div class="flow-visual">
+                    <div class="flow-box client">1. User: Requests account recovery</div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box client">2. Client: Send email to server</div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">3. Server: Look up user by email</div>
+                    <div class="crypto-detail">
+                        <strong>User Lookup:</strong> Find user account associated with email<br>
+                        <strong>Security:</strong> Don't reveal if email exists (prevent enumeration)
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">4. Server: Generate recovery token</div>
+                    <div class="crypto-detail">
+                        <strong>6-Digit Code Method:</strong><br>
+                        • Generate random 6-digit code (000000-999999)<br>
+                        • Hash code: hash = SHA-256(code + salt + email)<br>
+                        • Store hash + expiration (15 minutes)<br>
+                        <strong>Magic Link Method:</strong><br>
+                        • Generate cryptographically random token (32 bytes)<br>
+                        • Hash token: hash = SHA-256(token)<br>
+                        • Store hash + expiration (1 hour)<br>
+                        <strong>Security:</strong> Never store plain codes/tokens, only hashes
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">5. Server: Send email</div>
+                    <div class="crypto-detail">
+                        <strong>Email Content (6-Digit Code):</strong><br>
+                        Subject: "Your account recovery code"<br>
+                        Body: "Your recovery code is: 123456 (valid for 15 minutes)"<br>
+                        <strong>Email Content (Magic Link):</strong><br>
+                        Subject: "Reset your account"<br>
+                        Body: "Click here to recover: https://localhost:3000/recover?token=..."<br>
+                        <strong>Security:</strong> Email sent via SMTP (simulated in demo)
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box client">6. User: Receives email</div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box client">7. User: Enters code or clicks link</div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box client">8. Client: Send code/token to server</div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">9. Server: Verify code/token</div>
+                    <div class="crypto-detail">
+                        <strong>6-Digit Code Verification:</strong><br>
+                        1. Hash provided code: hash = SHA-256(code + salt + email)<br>
+                        2. Compare with stored hash (constant-time comparison)<br>
+                        3. Check expiration timestamp<br>
+                        4. Check if code already used (one-time use)<br>
+                        <strong>Magic Link Verification:</strong><br>
+                        1. Hash provided token: hash = SHA-256(token)<br>
+                        2. Compare with stored hash (constant-time comparison)<br>
+                        3. Check expiration timestamp<br>
+                        4. Check if token already used (one-time use)
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">10. Server: Generate session token</div>
+                    <div class="crypto-detail">
+                        <strong>Session Token:</strong> JWT or random token<br>
+                        <strong>Contains:</strong> User ID, expiration, recovery flag<br>
+                        <strong>Purpose:</strong> Allows user to access account temporarily
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box server">11. Server: Invalidate recovery code/token</div>
+                    <div class="crypto-detail">
+                        <strong>Security:</strong> Mark code/token as used<br>
+                        <strong>Purpose:</strong> Prevent reuse of recovery codes
+                    </div>
+                    <div class="arrow">↓</div>
+                    <div class="flow-box client">12. Client: User can now create new passkey</div>
+                    <div class="crypto-detail">
+                        <strong>Next Steps:</strong> User should register a new passkey<br>
+                        <strong>Security:</strong> Old passkeys remain but user can add new ones
+                    </div>
+                </div>
+                
+                <div class="flow-step">
+                    <h4>🔑 Key Security Properties</h4>
+                    <p><strong>Time-Limited:</strong> Codes expire after 15 minutes, links after 1 hour to limit attack window.</p>
+                    <p><strong>One-Time Use:</strong> Each code/token can only be used once, preventing replay attacks.</p>
+                    <p><strong>Hashed Storage:</strong> Codes and tokens are hashed before storage, so even database compromise doesn't reveal them.</p>
+                    <p><strong>Constant-Time Comparison:</strong> Hash comparison uses constant-time algorithms to prevent timing attacks.</p>
+                    <p><strong>Rate Limiting:</strong> Limit recovery requests per email/IP to prevent abuse.</p>
+                    <p><strong>Email Verification:</strong> In production, verify email ownership before allowing recovery.</p>
+                </div>
+                
+                <div class="flow-step">
+                    <h4>🔐 Cryptographic Details</h4>
+                    <p><strong>Hash Function:</strong> SHA-256 for hashing codes and tokens</p>
+                    <p><strong>Random Generation:</strong> Cryptographically secure random number generator (CSPRNG)</p>
+                    <p><strong>Salt:</strong> Per-email salt prevents rainbow table attacks</p>
+                    <p><strong>Token Length:</strong> 32 bytes (256 bits) provides 2^256 possible values</p>
+                    <p><strong>Code Space:</strong> 6 digits = 1,000,000 possible codes (acceptable with rate limiting)</p>
+                </div>
+                
+                <div class="flow-step">
+                    <h4>⚠️ Security Considerations</h4>
+                    <p><strong>Email Security:</strong> Recovery relies on email security. If email is compromised, account can be recovered.</p>
+                    <p><strong>Phishing:</strong> Users must verify email sender to avoid phishing attacks.</p>
+                    <p><strong>Brute Force:</strong> Rate limiting and short expiration windows prevent brute force attacks.</p>
+                    <p><strong>Account Enumeration:</strong> Server should not reveal if email exists in system.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="app.js"></script>
+</body>
+</html>
+

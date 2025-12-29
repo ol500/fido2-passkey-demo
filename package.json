@@ -1,0 +1,14 @@
+{
+  "name": "fido2-passkey-demo",
+  "version": "1.0.0",
+  "description": "Minimal FIDO2/WebAuthn passkey demo with no persistent storage",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": ["fido2", "webauthn", "passkeys"],
+  "author": "",
+  "license": "MIT"
+}
+
